@@ -1,0 +1,652 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>SMB Platform Workflows</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--ink:#0f172a;--muted:#64748b;--border:#e2e8f0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1117;--surface:#161b22;--ink:#e6edf3;--muted:#8b949e;--border:#30363d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0d1117;--surface:#161b22;--ink:#e6edf3;--muted:#8b949e;--border:#30363d;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--surface)}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:var(--surface);border-bottom:1px solid var(--border);padding:9px max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.brand{font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:700;white-space:nowrap;flex-shrink:0}
+.brand em{color:#0e6b57;font-style:normal}
+.legend{display:flex;gap:5px;flex-wrap:wrap;flex:1;min-width:0}
+.leg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);padding:3px 8px;border-radius:999px;border:1.5px solid var(--border);cursor:pointer;white-space:nowrap;user-select:none;transition:opacity .15s}
+.leg.off{opacity:.25}
+.leg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.ctrls{display:flex;gap:5px;align-items:center;flex-shrink:0}
+.cbtn{display:inline-flex;align-items:center;justify-content:center;padding:4px 10px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:12px;cursor:pointer;min-height:28px;min-width:28px}
+.cbtn:hover{background:var(--bg)}
+.zlab{font-size:12px;color:var(--muted);min-width:38px;text-align:center}
+.canvas{flex:1;overflow:auto;cursor:grab;position:relative}
+.canvas:active{cursor:grabbing}
+.ci{display:inline-block;transform-origin:0 0}
+svg{display:block}
+</style>
+
+<div class="topbar">
+  <div class="brand">startmybusiness<em>.</em>com &middot; Platform Workflow Map</div>
+  <div class="legend" id="legend"></div>
+  <div class="ctrls">
+    <button class="cbtn" id="zout">−</button>
+    <span class="zlab" id="zlabel">72%</span>
+    <button class="cbtn" id="zin">+</button>
+    <button class="cbtn" id="zreset" style="font-size:11px">Reset</button>
+  </div>
+</div>
+<div class="canvas" id="canvas">
+  <div class="ci" id="ci">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+</div>
+
+<script>
+(()=>{
+'use strict';
+
+const DM = window.matchMedia('(prefers-color-scheme:dark)').matches;
+
+// Route style configs
+const R = {
+  startup:     { dot:'#1d5fd1', stroke:'#1d5fd1', fill:DM?'rgba(29,95,209,.18)':'#eef2ff', text:DM?'#93c5fd':'#1e3a8a' },
+  existing:    { dot:'#b45309', stroke:'#b45309', fill:DM?'rgba(180,83,9,.18)':'#fff7ed',   text:DM?'#fcd34d':'#78350f' },
+  accounts:    { dot:'#7c3aed', stroke:'#7c3aed', fill:DM?'rgba(124,58,237,.14)':'#f5f3ff', text:DM?'#c4b5fd':'#4c1d95', phase2:true },
+  procurement: { dot:'#0e6b57', stroke:'#0e6b57', fill:DM?'rgba(14,107,87,.18)':'#ecfdf5',  text:DM?'#6ee7b7':'#064e3b' },
+  supplier:    { dot:'#0891b2', stroke:'#0891b2', fill:DM?'rgba(8,145,178,.18)':'#e0f2fe',  text:DM?'#67e8f9':'#0c4a6e' },
+};
+
+const ink = DM?'#e6edf3':'#0f172a';
+const muted = DM?'#8b949e':'#64748b';
+const border = DM?'#30363d':'#e2e8f0';
+const surface = DM?'#161b22':'#ffffff';
+
+// Canvas dimensions
+const W = 1620, H = 2950;
+
+// Column centers
+const CS = 200, CE = 615, CA = 1030; // route columns
+const CPA = 200, CPB = 615, CPC = 1030; // procurement path columns (same)
+const CSU = 1430; // supplier
+
+// Box dimensions
+const BW=240, BH=55, SW=240, SH=65, DW=185, DH=60, PW=400, UW=220, UH=50;
+
+// SVG setup
+const svg = document.getElementById('svg');
+const NS = 'http://www.w3.org/2000/svg';
+svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+svg.setAttribute('width',W);
+svg.setAttribute('height',H);
+
+const nodeMap = {};
+
+function el(tag,attrs={}) {
+  const e = document.createElementNS(NS,tag);
+  for(const[k,v] of Object.entries(attrs)) e.setAttribute(k,v);
+  return e;
+}
+function txt(x,y,s,attrs={}) {
+  const t = el('text',{x,y,'text-anchor':'middle','font-family':'Inter,sans-serif',...attrs});
+  t.textContent=s; return t;
+}
+
+// Layers
+const bandLayer = el('g');
+const edgeLayer = el('g',{id:'edges'});
+const nodeLayer = el('g',{id:'nodes'});
+svg.appendChild(bandLayer);
+svg.appendChild(edgeLayer);
+svg.appendChild(nodeLayer);
+
+// Arrow markers
+const defs = el('defs');
+const markerDefs=[['startup',R.startup.stroke],['existing',R.existing.stroke],
+  ['accounts',R.accounts.stroke],['procurement',R.procurement.stroke],
+  ['supplier',R.supplier.stroke],['neutral',muted]];
+for(const[id,color] of markerDefs){
+  for(const[sfx,op] of [['','1'],['-d','0.45']]){
+    const m=el('marker',{id:`m-${id}${sfx}`,viewBox:'0 0 10 10',refX:'8',refY:'5',markerWidth:'5',markerHeight:'5','orient':'auto-start-reverse'});
+    m.appendChild(el('path',{d:'M0 0L10 5L0 10z',fill:color,opacity:op}));
+    defs.appendChild(m);
+  }
+}
+svg.insertBefore(defs,svg.firstChild);
+
+// ── Draw section band ───────────────────────────────────────
+function band(y,h,label,color){
+  bandLayer.appendChild(el('rect',{x:0,y,width:W,height:h,fill:color}));
+  if(label){
+    const g=el('g',{transform:`translate(14,${y+h/2}) rotate(-90)`});
+    const t=txt(0,0,label,{fill:muted,'font-size':'8','font-weight':'700','letter-spacing':'0.12em'});
+    g.appendChild(t);
+    nodeLayer.appendChild(g);
+  }
+}
+
+// ── Column header ──────────────────────────────────────────
+function colHdr(cx,y,label,color,phase2=false){
+  const w=228;
+  nodeLayer.appendChild(el('rect',{x:cx-w/2,y:y-13,width:w,height:22,rx:11,fill:color,opacity:'0.17'}));
+  nodeLayer.appendChild(txt(cx,y+1,label,{fill:color,'font-size':'10','font-weight':'700','letter-spacing':'0.04em'}));
+  if(phase2){
+    nodeLayer.appendChild(el('rect',{x:cx+w/2-56,y:y-22,width:52,height:14,rx:7,fill:color}));
+    nodeLayer.appendChild(txt(cx+w/2-30,y-15,'Phase 2',{fill:'#fff','font-size':'8','font-weight':'700'}));
+  }
+}
+
+// ── Draw node ──────────────────────────────────────────────
+function node(id,cx,cy,w,h,label,sub,route,type='process'){
+  const r=R[route]||R.procurement;
+  const p2=r.phase2;
+  const rx=type==='terminal'?h/2:type==='system'?10:8;
+  const sw=type==='system'?2.5:1.5;
+  const dash=p2?'7,4':'none';
+  const g=el('g',{'data-route':route});
+  g.appendChild(el('rect',{x:cx-w/2,y:cy-h/2,width:w,height:h,rx,fill:r.fill,stroke:r.stroke,'stroke-width':sw,'stroke-dasharray':dash,'fill-opacity':p2?'0.65':'1'}));
+  if(sub){
+    g.appendChild(txt(cx,cy-7,label,{fill:r.text,'font-size':'11','font-weight':'600'}));
+    g.appendChild(txt(cx,cy+8,sub,{fill:r.text,'font-size':'9.5',opacity:'0.72'}));
+  } else {
+    g.appendChild(txt(cx,cy+1,label,{fill:r.text,'font-size':'11','font-weight':'600'}));
+  }
+  if(p2&&type==='system'){
+    g.appendChild(el('rect',{x:cx+w/2-57,y:cy-h/2+2,width:52,height:14,rx:7,fill:r.stroke,opacity:'0.9'}));
+    g.appendChild(txt(cx+w/2-31,cy-h/2+10,'★ Phase 2',{fill:'#fff','font-size':'8','font-weight':'700'}));
+  }
+  nodeLayer.appendChild(g);
+  nodeMap[id]={cx,cy,w,h,route};
+}
+
+// ── Draw decision diamond ──────────────────────────────────
+function diamond(id,cx,cy,label,route){
+  const r=R[route]||R.procurement;
+  const p2=r.phase2;
+  const pts=`${cx},${cy-DH/2} ${cx+DW/2},${cy} ${cx},${cy+DH/2} ${cx-DW/2},${cy}`;
+  const g=el('g',{'data-route':route});
+  g.appendChild(el('polygon',{points:pts,fill:r.fill,stroke:r.stroke,'stroke-width':'1.5','stroke-dasharray':p2?'7,4':'none','fill-opacity':p2?'0.65':'1'}));
+  const words=label.split(' ');
+  if(words.length>3){
+    const h=Math.ceil(words.length/2);
+    g.appendChild(txt(cx,cy-6,words.slice(0,h).join(' '),{fill:r.text,'font-size':'10','font-weight':'600'}));
+    g.appendChild(txt(cx,cy+7,words.slice(h).join(' '),{fill:r.text,'font-size':'10','font-weight':'600'}));
+  } else {
+    g.appendChild(txt(cx,cy+1,label,{fill:r.text,'font-size':'10','font-weight':'600'}));
+  }
+  nodeLayer.appendChild(g);
+  nodeMap[id]={cx,cy,w:DW,h:DH,route};
+}
+
+// ── Draw edge/arrow ────────────────────────────────────────
+function edge(fromId,toId,route,opts={}){
+  const from=nodeMap[fromId], to=nodeMap[toId];
+  if(!from||!to){return;}
+  const r=R[route]||R.procurement;
+  const dashed=opts.dashed||r.phase2;
+  const color=r.stroke;
+  const mid=`m-${route}${dashed?'-d':''}`;
+  const x1=opts.fromX??from.cx, y1=opts.fromY??(from.cy+from.h/2);
+  const x2=opts.toX??to.cx,     y2=opts.toY??(to.cy-to.h/2);
+  let d;
+  if(opts.via){
+    const pts=[[x1,y1],...opts.via,[x2,y2]];
+    d='M'+pts.map(([a,b])=>`${a},${b}`).join('L');
+  } else if(Math.abs(x1-x2)<3){
+    d=`M${x1},${y1} L${x2},${y2}`;
+  } else {
+    const bY=y1+Math.min(55,(y2-y1)*0.4);
+    d=`M${x1},${y1} L${x1},${bY} L${x2},${bY} L${x2},${y2}`;
+  }
+  const pe=el('path',{d,fill:'none',stroke:color,'stroke-width':'1.5','stroke-dasharray':dashed?'7,4':'none','marker-end':`url(#${mid})`,'data-route':route});
+  edgeLayer.appendChild(pe);
+  if(opts.label){
+    const lx=(x1+x2)/2+(opts.labelOff??8), ly=y1+(y2-y1)*0.42;
+    const lt=txt(lx,ly,opts.label,{fill:color,'font-size':'9','text-anchor':'start','data-route':route});
+    edgeLayer.appendChild(lt);
+  }
+}
+
+// ── Note box ───────────────────────────────────────────────
+function noteBox(cx,cy,w,h,lines,fillColor,textColor){
+  const g=el('g',{});
+  g.appendChild(el('rect',{x:cx-w/2,y:cy-h/2,width:w,height:h,rx:7,fill:fillColor||'rgba(100,116,139,0.12)',stroke:border,'stroke-width':'1'}));
+  lines.forEach((ln,i)=>{
+    const ly=cy-(lines.length-1)*7+i*14;
+    g.appendChild(txt(cx,ly,ln,{fill:textColor||muted,'font-size':'9.5','font-weight':'500'}));
+  });
+  nodeLayer.appendChild(g);
+}
+
+// ── Divider ────────────────────────────────────────────────
+function divider(y,label){
+  edgeLayer.appendChild(el('line',{x1:40,y1:y,x2:W-40,y2:y,stroke:border,'stroke-width':'1','stroke-dasharray':'4,4'}));
+  if(label){
+    const bg=el('rect',{x:W/2-110,y:y-11,width:220,height:22,rx:11,fill:surface,stroke:border,'stroke-width':'1'});
+    edgeLayer.appendChild(bg);
+    edgeLayer.appendChild(txt(W/2,y+1,label,{fill:muted,'font-size':'9','font-weight':'700','letter-spacing':'0.08em'}));
+  }
+}
+
+// ── Supplier label (right side) ────────────────────────────
+function supplierHdr(y){
+  nodeLayer.appendChild(el('rect',{x:CSU-120,y:y-13,width:240,height:22,rx:11,fill:R.supplier.stroke,opacity:'0.17'}));
+  nodeLayer.appendChild(txt(CSU,y+1,'SUPPLIER COLUMN',{fill:R.supplier.stroke,'font-size':'10','font-weight':'700','letter-spacing':'0.04em'}));
+}
+
+// ══════════════════════════════════════════════════════════
+// SECTION BANDS
+// ══════════════════════════════════════════════════════════
+band(0,110,'',DM?'rgba(255,255,255,.02)':'rgba(0,0,0,.013)');
+band(110,160,'PLATFORM',DM?'rgba(14,107,87,.07)':'rgba(14,107,87,.035)');
+band(270,135,'ONBOARD',DM?'rgba(255,255,255,.01)':'rgba(0,0,0,.008)');
+band(405,700,'JOURNEY',DM?'rgba(255,255,255,.015)':'rgba(0,0,0,.01)');
+band(1105,80,'',DM?'rgba(14,107,87,.12)':'rgba(14,107,87,.06)');
+band(1185,1760,'PROCUREMENT & DELIVERY',DM?'rgba(14,107,87,.04)':'rgba(14,107,87,.022)');
+
+// ══════════════════════════════════════════════════════════
+// COLUMN HEADERS
+// ══════════════════════════════════════════════════════════
+colHdr(CS,24,'① STARTUP ROUTE',R.startup.stroke);
+colHdr(CE,24,'② EXISTING BUSINESS ROUTE',R.existing.stroke);
+colHdr(CA,24,'③ ACCOUNTANT CLIENT ROUTE',R.accounts.stroke,true);
+
+// ══════════════════════════════════════════════════════════
+// ENTRY TERMINALS
+// ══════════════════════════════════════════════════════════
+node('se', CS,70, BW,BH,'Startup founder','visits startmybusiness.com','startup','terminal');
+node('ee', CE,70, BW,BH,'Business owner','visits startmybusiness.com','existing','terminal');
+node('ae', CA,70, BW,BH,'Accountant partner','discovers SMB Platform','accounts','terminal');
+
+// ══════════════════════════════════════════════════════════
+// PLATFORM SYSTEM BOXES
+// ══════════════════════════════════════════════════════════
+node('st',  CS,160, SW,SH,'Startup Toolkit','13-stage AI-powered journey','startup','system');
+node('bha', CE,160, SW,SH,'Business Health Audit','landing choice · GDPR consent · 18-source audit','existing','system');
+node('apx', CA,160, SW,SH,'Accountant Portal','client management + batch AI audit','accounts','system');
+
+// ══════════════════════════════════════════════════════════
+// ONBOARDING
+// ══════════════════════════════════════════════════════════
+node('son', CS,265, BW,BH,'Onboarding profile','idea · sector · stage · employees · VAT','startup');
+diamond('eclnd', CE,235,'Audit or go straight to procurement?','existing');
+noteBox(CE-170,235, 100,30,['Declined:','audit blocked'],DM?'rgba(239,68,68,.2)':'rgba(239,68,68,.1)','#dc2626');
+node('ecgdpr', CE,310, BW,BH,'GDPR consent gate','client accepts data processing → audit starts','existing');
+node('eco', CE,385, BW,BH,'Enter company name + reg no.','any jurisdiction','existing');
+node('aim', CA,265, BW,BH,'Import client list','from practice management software','accounts');
+
+// ══════════════════════════════════════════════════════════
+// JOURNEY ROW 1 (y=355)
+// ══════════════════════════════════════════════════════════
+node('sph1', CS,355, BW,BH,'Phase 1: Foundation','Idea · Validate · Structure choice','startup');
+node('ecl',  CE,460, BW,BH,'Company lookup','Companies House or equivalent','existing');
+node('aba',  CA,440, BW,BH,'Batch AI health audit','consenting clients only','accounts');
+
+// ══════════════════════════════════════════════════════════
+// DECISIONS (y=440)
+// ══════════════════════════════════════════════════════════
+diamond('ssd', CS,440,'Business structure?','startup');
+diamond('ecc', CE,540,'Confirm company?','existing');
+diamond('acg', CA,355,'Client consents?','accounts');
+
+// ══════════════════════════════════════════════════════════
+// JOURNEY ROW 3 (y=525)
+// ══════════════════════════════════════════════════════════
+node('sph2', CS,525, BW,BH,'Phase 2: Formation','Ltd/LLP: Jurisdiction → Incorporation → Banking','startup');
+node('eau',  CE,618, BW,BH,'18-source public audit','CH · IPO · AI search · SEO · reviews · finance','existing');
+node('acj',  CA,525, BW,BH,'Client joins SMB','→ as Existing Business customer','accounts');
+
+// ══════════════════════════════════════════════════════════
+// JOURNEY ROW 4 (y=610)
+// ══════════════════════════════════════════════════════════
+node('shmrc', CS,610, BW,BH,'Phase 2 cont.','HMRC & Tax · Insurance · Governance templates','startup');
+node('ehs',   CE,693, BW,BH,'8-pillar health score','Governance · Spend · Legal · Digital · Tech · ESG · M&A','existing');
+
+// ══════════════════════════════════════════════════════════
+// JOURNEY ROW 5 (y=695)
+// ══════════════════════════════════════════════════════════
+node('sph3', CS,695, BW,BH,'Phase 3: Establish','Brand & Trade Mark · Website · Business Plan','startup');
+node('eqw',  CE,769, BW,BH,'Quick wins + 90-day plan','prioritised by savings, risk & opportunity','existing');
+
+// ══════════════════════════════════════════════════════════
+// JOURNEY ROW 6 (y=780)
+// ══════════════════════════════════════════════════════════
+node('sph4', CS,780, BW,BH,'Phase 4: Growth','Go to Market · Build Team · Raise Funding (SEIS/EIS)','startup');
+diamond('eda', CE,848,'Deepen audit?','existing');
+
+// ══════════════════════════════════════════════════════════
+// JOURNEY ROW 7 (y=865)
+// ══════════════════════════════════════════════════════════
+node('sph5', CS,865, BW,BH,'Phase 5: Maturity','Scale · Optimise · Exit Readiness','startup');
+node('ecs',  CE,924, BW,BH,'Connect systems','Xero · QuickBooks · Open Banking · upload docs','existing');
+
+// ══════════════════════════════════════════════════════════
+// JOURNEY ROW 8 (y=950) — deeper audit only
+// ══════════════════════════════════════════════════════════
+node('efa', CE,996, BW,BH,'Full financial + contract audit','tailored recommendations generated','existing');
+
+// AI note in startup column (y=950)
+noteBox(CS,955, BW,42,
+  ['AI advice on each stage (Claude)','+ aicallagent.ai CTA available'],
+  DM?'rgba(29,95,209,.1)':'rgba(29,95,209,.08)',
+  R.startup.text);
+
+// ══════════════════════════════════════════════════════════
+// SERVICE NEED IDENTIFIED (y=1040)
+// ══════════════════════════════════════════════════════════
+node('ssn', CS,1040, BW,BH,'Service need identified','→ Order or Get a quote','startup');
+node('esn', CE,1050, BW,BH,'Service need identified','→ pre-scoped package or procurement entry','existing');
+noteBox(CE+155,1050, 190,42,['⬛ Pre-scoped package:','fixed price · one-click accept · or customise'],DM?'rgba(14,107,87,.18)':'rgba(14,107,87,.1)',R.procurement.text);
+
+// ══════════════════════════════════════════════════════════
+// MERGE DIVIDER
+// ══════════════════════════════════════════════════════════
+divider(1090,'── ALL ROUTES CONVERGE ON PROCUREMENT ──');
+
+// ══════════════════════════════════════════════════════════
+// PROCUREMENT MODULE
+// ══════════════════════════════════════════════════════════
+node('pm',   CE,1160, PW+180,SH,'Procurement Module','Standard · Customise · Custom · Award · Delivery · Sign-off · KPI','procurement','system');
+node('pm2',  CE,1250, PW,  BH,'New request: choose service category',null,'procurement');
+diamond('pmd1',CE,1340,'Standard scope available?','procurement');
+
+// 3 procurement paths (y=1430)
+node('pa1', CPA,1430, BW,BH,'Path A: Pre-scoped package','one-click accept · fixed price · scope displayed','procurement');
+node('pb1', CPB,1430, BW,BH,'Path B: Customise scope','edit deliverables / acceptance criteria','procurement');
+node('pc1', CPC,1430, BW,BH,'Path C: Custom scope','describe requirement in free text','procurement');
+
+// Path step 2 (y=1520)
+node('pa2',  CPA,1520, BW,BH,'Confirm order','direct award at standard price','procurement');
+diamond('pbd',CPB,1520,'Scope changed?','procurement');
+node('pc2',  CPC,1520, BW,BH,'Claude drafts scope','+ suggests TCQS weights','procurement');
+
+// AI match (y=1610) — paths B+C merge here
+node('paim', CE,1610, PW-50,BH,'AI matches approved suppliers','against scope, tier, availability, TCQS history','procurement');
+
+// RFQ + Quote + Compare (y=1700, 1790, 1880)
+node('prfq', CE,1700, PW-50,BH,'RFQ sent to suppliers','quote deadline set · scope attached','procurement');
+node('pqs',  CE,1790, PW-50,BH,'Supplier submits quote + T&Cs snapshot','Claude AI compares T&Cs · recommends most favourable terms','procurement');
+node('pcmp', CE,1880, PW-50,BH,'Compare quotes (TCQS scorecard)','Time · Cost · Quality · Satisfaction · SMB markup auto-applied','procurement');
+noteBox(CE+(PW-50)/2+130,1880, 200,36,['SMB markup auto-applied to customer price','customer sees customer price only'],DM?'rgba(14,107,87,.18)':'rgba(14,107,87,.1)',R.procurement.text);
+
+// Award — all paths converge (y=1980)
+node('award', CE,1980, PW,BH,'Award job to supplier',null,'procurement');
+
+// T&Cs flow (y=2070, 2160)
+diamond('ptcd', CE,2070,'T&Cs / EL in quote?','procurement');
+node('ptcr',    CE,2160, PW-40,BH,'Review T&Cs + Engagement Letter','mandatory acceptance before work starts','procurement');
+
+// Job underway (y=2260)
+node('pjob', CE,2260, PW,BH,'Job: Underway','milestones set · supplier starts work','procurement');
+
+// Milestones (y=2350)
+node('pmil', CE,2350, PW,BH,'Supplier marks milestones complete','customer reviews each one','procurement');
+
+// Milestone decision (y=2440)
+diamond('pmild', CE,2440,'Milestone accepted?','procurement');
+
+// Return + change control (y=2530, 2620)
+node('pret', CE,2530, PW-60,BH,'Return: supplier error or client change','tagged separately — only supplier errors affect KPI','procurement');
+node('pcc',  CE,2620, PW-60,BH,'Change control (if needed)','scope / price / date agreed by both parties','procurement');
+
+// Sign-off + rating + KPI (y=2710, 2800, 2890)
+node('psof', CE,2710, PW,BH,'All milestones done → Sign-off',null,'procurement');
+node('prat', CE,2800, PW,BH,'Customer rates: Time · Cost · Quality (1–5)','per sign-off, 3 independent scores','procurement');
+node('pkpi', CE,2890, PW,BH,'Platform KPI update','Time · Cost · Quality · Satisfaction → supplier profile','procurement');
+
+// ══════════════════════════════════════════════════════════
+// SUPPLIER COLUMN
+// ══════════════════════════════════════════════════════════
+supplierHdr(1133);
+node('scp',   CSU,1160, UW,SH,'Supplier Compliance Portal','SMB staff · Supplier · Customer monitoring dashboards','supplier','system');
+noteBox(CSU,1230, UW+30,42,['⊕ Customer tab: spend · CSAT · at-risk alerts','⊕ Supplier MSA · Code of Conduct · KPI Framework'],R.supplier.fill,R.supplier.text);
+node('sdoc',  CSU,1250, UW,UH,'Upload insurance, registrations,','GDPR policy · T&Cs · EL template','supplier');
+node('sver',  CSU,1340, UW,UH,'SMB staff verifies documents','→ tier assigned (critical/high/std)','supplier');
+node('smatch',CSU,1430, UW,UH,'Approved → matching pool','eligible to receive RFQs','supplier');
+node('srfq',  CSU,1700, UW,UH,'Receives RFQ notification','+ scope and TCQS weights','supplier');
+node('sqsub', CSU,1790, UW,UH,'Submits quote (T&Cs snapshot)','terms captured at quote time','supplier');
+node('sawd',  CSU,1980, UW,UH,'Job awarded → in portal','milestones visible to supplier','supplier');
+node('sdel',  CSU,2350, UW,UH,'Marks milestones · raises changes','change control if needed','supplier');
+node('skpi',  CSU,2890, UW,UH,'KPI scores → future ranking','Time · Cost · Quality feed score','supplier');
+
+// ══════════════════════════════════════════════════════════
+// ALL EDGES
+// ══════════════════════════════════════════════════════════
+
+// Entry → Systems
+edge('se','st','startup');
+edge('ee','bha','existing');
+edge('ae','apx','accounts');
+
+// Systems → Onboarding
+edge('st','son','startup');
+edge('bha','eclnd','existing');
+edge('apx','aim','accounts');
+
+// Onboarding → Row 1
+edge('son','sph1','startup');
+edge('eclnd','ecgdpr','existing',{label:'Start audit',labelOff:5});
+edge('eclnd','pm','existing',{fromX:CE+DW/2,fromY:235,toX:CE+(PW+180)/2-25,toY:1160-SH/2,label:'Skip to procurement',labelOff:5,dashed:true,via:[[762,235],[762,1125]]});
+edge('ecgdpr','eco','existing',{label:'Consented',labelOff:5});
+edge('eco','ecl','existing');
+edge('aim','acg','accounts');
+
+// Row 1 → Decisions
+edge('sph1','ssd','startup');
+edge('ecl','ecc','existing');
+edge('acg','aba','accounts',{label:'Yes',labelOff:5});
+
+// Startup: structure decision
+// Ltd/LLP → Phase 2 (bottom of diamond → down)
+edge('ssd','sph2','startup',{fromX:CS,fromY:440+DH/2,toX:CS,toY:525-BH/2,label:'Ltd/LLP',labelOff:5});
+// Sole trader → Phase 3 (bypass, via right)
+edge('ssd','sph3','startup',{fromX:CS+DW/2,fromY:440,toX:CS,toY:695-BH/2,label:'Sole trader',labelOff:5,via:[[CS+150,440],[CS+150,695]]});
+
+// Existing: confirm → audit
+edge('ecc','eau','existing',{label:'Confirmed',labelOff:5});
+
+// Accounts: consent → joins SMB
+edge('aba','acj','accounts');
+// Accounts: client joins → existing service need (dashed, cross-column)
+edge('acj','esn','accounts',{
+  fromX:CA,fromY:525+BH/2,toX:CE,toY:1050-BH/2,dashed:true,
+  via:[[CA,1018],[CE,1018]]
+});
+
+// Startup: Phase 2 → HMRC → Phase 3 → 4 → 5 → Service need
+edge('sph2','shmrc','startup');
+edge('shmrc','sph3','startup');
+edge('sph3','sph4','startup');
+edge('sph4','sph5','startup');
+edge('sph5','ssn','startup');
+
+// Existing: audit → score → quick wins → deepen decision
+edge('eau','ehs','existing');
+edge('ehs','eqw','existing');
+edge('eqw','eda','existing');
+// Deepen: Yes → connect → full audit → service need
+edge('eda','ecs','existing',{label:'Yes',labelOff:5});
+edge('ecs','efa','existing');
+edge('efa','esn','existing');
+// Deepen: No → service need (bypass right)
+edge('eda','esn','existing',{
+  fromX:CE+DW/2,fromY:848,toX:CE,toY:1050-BH/2,
+  label:'No',labelOff:5,
+  via:[[CE+155,848],[CE+155,1018],[CE,1018]]
+});
+
+// All routes → Procurement system
+edge('ssn','pm','startup',{toX:CE-(PW+180)/2+70,toY:1160-SH/2});
+edge('esn','pm','existing',{toX:CE,toY:1160-SH/2});
+
+// Procurement internal flow
+edge('pm','pm2','procurement');
+edge('pm2','pmd1','procurement');
+
+// Decision → 3 paths (fan-out)
+edge('pmd1','pa1','procurement',{
+  fromX:CE-DW/2,fromY:1340,toX:CPA,toY:1430-BH/2,
+  label:'Standard',labelOff:5,via:[[CPA,1340]]
+});
+edge('pmd1','pb1','procurement',{
+  fromX:CE,fromY:1340+DH/2,toX:CPB,toY:1430-BH/2,
+  label:'Customise',labelOff:5
+});
+edge('pmd1','pc1','procurement',{
+  fromX:CE+DW/2,fromY:1340,toX:CPC,toY:1430-BH/2,
+  label:'Custom',labelOff:5,via:[[CPC,1340]]
+});
+
+// Path A: standard → confirm → award (bypass left)
+edge('pa1','pa2','procurement');
+edge('pa2','award','procurement',{
+  fromX:CPA,fromY:1520+BH/2,toX:CE-PW/2+50,toY:1980-BH/2,
+  via:[[CPA,1952]]
+});
+
+// Path B: customise → scope changed?
+edge('pb1','pbd','procurement');
+// Scope changed → AI match
+edge('pbd','paim','procurement',{
+  fromX:CPB,fromY:1520+DH/2,toX:CE,toY:1610-BH/2,
+  label:'Changed',labelOff:5
+});
+// Scope unchanged → award (bypass right)
+edge('pbd','award','procurement',{
+  fromX:CPB+DW/2,fromY:1520,toX:CE+PW/2-30,toY:1980-BH/2,
+  label:'Unchanged',labelOff:5,via:[[855,1520],[855,1952]]
+});
+
+// Path C: custom → AI drafts → AI match
+edge('pc1','pc2','procurement');
+edge('pc2','paim','procurement',{
+  fromX:CPC,fromY:1520+BH/2,toX:CE,toY:1610-BH/2
+});
+
+// AI match → RFQ → Quotes → Compare → Award
+edge('paim','prfq','procurement');
+edge('prfq','pqs','procurement');
+edge('pqs','pcmp','procurement');
+edge('pcmp','award','procurement');
+
+// Post-award flow
+edge('award','ptcd','procurement');
+edge('ptcd','ptcr','procurement',{label:'Yes',labelOff:5});
+// T&Cs No → job underway (bypass right)
+edge('ptcd','pjob','procurement',{
+  fromX:CE+DW/2,fromY:2070,toX:CE+PW/2-35,toY:2260-BH/2,
+  label:'No',labelOff:5,via:[[855,2070],[855,2232]]
+});
+edge('ptcr','pjob','procurement');
+edge('pjob','pmil','procurement');
+edge('pmil','pmild','procurement');
+
+// Milestone OK → sign-off (bypass right)
+edge('pmild','psof','procurement',{
+  fromX:CE+DW/2,fromY:2440,toX:CE+PW/2-30,toY:2710-BH/2,
+  label:'All done',labelOff:5,via:[[855,2440],[855,2682]]
+});
+// Milestone issues → return → change control → back to milestones (loop left)
+edge('pmild','pret','procurement',{label:'Issues',labelOff:5});
+edge('pret','pcc','procurement');
+edge('pcc','pmil','procurement',{
+  fromX:CE-(PW-60)/2,fromY:2620,toX:CE-PW/2,toY:2350,
+  via:[[345,2620],[345,2322]]
+});
+
+// Sign-off → rating → KPI
+edge('psof','prat','procurement');
+edge('prat','pkpi','procurement');
+
+// ── Supplier internal edges ────────────────────────────────
+edge('scp','sdoc','supplier');
+edge('sdoc','sver','supplier');
+edge('sver','smatch','supplier');
+// Gap: smatch → srfq (long)
+edge('smatch','srfq','supplier',{fromX:CSU,fromY:1430+UH/2,toX:CSU,toY:1700-UH/2});
+edge('srfq','sqsub','supplier');
+edge('sqsub','sawd','supplier',{fromX:CSU,fromY:1790+UH/2,toX:CSU,toY:1980-UH/2,via:[[CSU,1870],[CSU,1952]]});
+edge('sawd','sdel','supplier',{fromX:CSU,fromY:1980+UH/2,toX:CSU,toY:2350-UH/2,via:[[CSU,2200],[CSU,2322]]});
+edge('sdel','skpi','supplier',{fromX:CSU,fromY:2350+UH/2,toX:CSU,toY:2890-UH/2,via:[[CSU,2550],[CSU,2862]]});
+
+// ── Procurement ↔ Supplier cross-links (dashed sync) ──────
+// prfq → srfq
+const prfqRE=CE+(PW-50)/2, srfqLE=CSU-UW/2;
+edge('prfq','srfq','supplier',{fromX:prfqRE,fromY:1700,toX:srfqLE,toY:1700,dashed:true});
+// award → sawd
+edge('award','sawd','supplier',{fromX:CE+PW/2,fromY:1980,toX:CSU-UW/2,toY:1980,dashed:true});
+// pkpi → skpi
+edge('pkpi','skpi','supplier',{fromX:CE+PW/2,fromY:2890,toX:CSU-UW/2,toY:2890,dashed:true});
+
+// ══════════════════════════════════════════════════════════
+// PATH LABELS (procurement section)
+// ══════════════════════════════════════════════════════════
+nodeLayer.appendChild(txt(CPA,1407,'Path A',{fill:R.procurement.stroke,'font-size':'9','font-weight':'700','letter-spacing':'0.06em'}));
+nodeLayer.appendChild(txt(CPB,1407,'Path B',{fill:R.procurement.stroke,'font-size':'9','font-weight':'700','letter-spacing':'0.06em'}));
+nodeLayer.appendChild(txt(CPC,1407,'Path C',{fill:R.procurement.stroke,'font-size':'9','font-weight':'700','letter-spacing':'0.06em'}));
+
+// ══════════════════════════════════════════════════════════
+// LEGEND
+// ══════════════════════════════════════════════════════════
+const legDefs=[
+  {key:'startup',   label:'① Startup Route'},
+  {key:'existing',  label:'② Existing Business'},
+  {key:'accounts',  label:'③ Accountant Client (Phase 2)'},
+  {key:'procurement',label:'Procurement (shared)'},
+  {key:'supplier',  label:'Supplier'},
+];
+const legEl=document.getElementById('legend');
+for(const{key,label} of legDefs){
+  const r=R[key];
+  const d=document.createElement('div');
+  d.className='leg';
+  d.dataset.route=key;
+  d.style.borderColor=r.dot;
+  d.innerHTML=`<div class="leg-dot" style="background:${r.dot}"></div>${label}`;
+  d.addEventListener('click',()=>{
+    d.classList.toggle('off');
+    const hide=d.classList.contains('off');
+    document.querySelectorAll(`[data-route="${key}"]`).forEach(e=>{e.style.opacity=hide?'0.07':'';});
+  });
+  legEl.appendChild(d);
+}
+
+// ══════════════════════════════════════════════════════════
+// ZOOM / PAN
+// ══════════════════════════════════════════════════════════
+let scale=0.72;
+const ci=document.getElementById('ci');
+const canvas=document.getElementById('canvas');
+
+function applyZoom(){
+  ci.style.transform=`scale(${scale})`;
+  document.getElementById('zlabel').textContent=Math.round(scale*100)+'%';
+}
+
+document.getElementById('zin').addEventListener('click',()=>{scale=Math.min(1.5,+(scale+0.1).toFixed(1));applyZoom();});
+document.getElementById('zout').addEventListener('click',()=>{scale=Math.max(0.25,+(scale-0.1).toFixed(1));applyZoom();});
+document.getElementById('zreset').addEventListener('click',()=>{
+  scale=0.72;applyZoom();canvas.scrollTop=0;canvas.scrollLeft=0;
+});
+
+// Ctrl/Cmd+wheel zoom
+canvas.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.metaKey){
+    e.preventDefault();
+    scale=Math.max(0.25,Math.min(1.5,scale-e.deltaY*0.0012));
+    applyZoom();
+  }
+},{passive:false});
+
+// Drag to pan
+let panning=false,px=0,py=0,sx=0,sy=0;
+canvas.addEventListener('mousedown',e=>{panning=true;px=e.clientX;py=e.clientY;sx=canvas.scrollLeft;sy=canvas.scrollTop;});
+window.addEventListener('mousemove',e=>{if(!panning)return;canvas.scrollLeft=sx-(e.clientX-px);canvas.scrollTop=sy-(e.clientY-py);});
+window.addEventListener('mouseup',()=>{panning=false;});
+
+applyZoom();
+})();
+</script>
+
+</body></html>

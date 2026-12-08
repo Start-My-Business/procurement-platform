@@ -1,26 +1,94 @@
 @import "tailwindcss";
 
+/*
+ * SMB design tokens. These are the same colours the original boards used
+ * (Start My Business red, charcoal, soft greys), now defined once for the whole app.
+ * Use them through Tailwind classes: bg-brand, text-muted, border-line, bg-tile, etc.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bg: #ffffff;
+  --side: #f6f6f7;
+  --ink: #151517;
+  --muted: #6e6e76;
+  --line: #eaeaee;
+  --tile: #f6f6f8;
+  --tile-2: #eeeef2;
+  --brand: #e31b4b;
+  --brand-soft: #fde8ee;
+  --brand-ink: #b3123a;
+  --char: #2b2b2e;
+  --good: #1e9e5a;
+  --good-soft: #e6f6ec;
+  --warn: #b45309;
+  --warn-soft: #fdf4dc;
+  --bad: #c81e3a;
+  --bad-soft: #fde8ee;
+  --focus: #1d5fd1;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #111114;
+    --side: #18181c;
+    --ink: #f2f2f5;
+    --muted: #a1a1aa;
+    --line: #2a2a30;
+    --tile: #1c1c21;
+    --tile-2: #25252b;
+    --brand: #ff4d73;
+    --brand-soft: #3a1622;
+    --brand-ink: #ff8fa6;
+    --char: #e8e8ec;
+    --good: #5cc793;
+    --good-soft: #143a28;
+    --warn: #f5b455;
+    --warn-soft: #3a2c0e;
+    --bad: #ff6b85;
+    --bad-soft: #3a1622;
+    --focus: #7aa7f5;
+    color-scheme: dark;
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-side: var(--side);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-tile: var(--tile);
+  --color-tile-2: var(--tile-2);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-char: var(--char);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-focus: var(--focus);
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The logo is dark text on transparent; give it a light plate in dark mode. */
+@media (prefers-color-scheme: dark) {
+  .logo-plate {
+    background: #fff;
+    border-radius: 8px;
+    padding: 4px 8px;
+  }
 }

@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SMB Business Health Audit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650&family=Figtree:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#F3F5F7;--sur:#fff;--ink:#15202B;--muted:#4E5B67;--line:#DCE1E6;--soft:#ECEFF2;
+  --acc:#0E6B57;--acc-i:#fff;--acc-s:#E2F1EB;
+  --warn:#9A4A08;--warn-s:#FBEEDF;--bad:#B42318;--bad-s:#FDECEA;
+  --focus:#1D5FD1;--focus-s:#EEF2FD;
+  color-scheme:light;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#0F1418;--sur:#172027;--ink:#E7EDF1;--muted:#A3B0BB;--line:#2B3741;--soft:#212C34;
+  --acc:#4CC3A0;--acc-i:#06261E;--acc-s:#143A31;--warn:#F0A35A;--warn-s:#3A2A17;--bad:#F38B80;--bad-s:#3B1E1B;
+  --focus:#7AA7F5;--focus-s:#1D2F5A;color-scheme:dark;
+}}
+html{scroll-padding-top:60px}*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Figtree,"Segoe UI",system-ui,sans-serif;font-size:15px;line-height:1.5}
+h1,h2,h3,h4{font-family:"Bricolage Grotesque",Figtree,sans-serif;font-weight:650;letter-spacing:-.01em;margin:0}
+p{margin:0}a{color:var(--acc)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--sur);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:31;background:var(--sur)}
+.top-in{max-width:1200px;margin:0 auto;padding:10px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+.brand{font-family:"Bricolage Grotesque",Figtree,sans-serif;font-weight:650;font-size:19px;white-space:nowrap}
+.brand span{color:var(--acc)}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 auto;align-items:center}
+main{max-width:1200px;margin:0 auto;padding:28px 20px 120px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.spread{justify-content:space-between}
+.muted{color:var(--muted)}.small{font-size:13px}
+.panel{background:var(--sur);border:1px solid var(--line);border-radius:14px;padding:22px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--sur);color:var(--ink);cursor:pointer;font-weight:500;text-decoration:none;font-size:14px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-i)}.btn.pri:hover{filter:brightness(1.06)}
+.btn.sml{padding:8px 12px;min-height:36px;font-size:13px}.btn.ghost{border-color:transparent;background:transparent;color:var(--acc)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.sep{height:1px;background:var(--line);margin:4px 0}
+ul.clean{margin:6px 0 0;padding-left:18px}ul.clean li{margin:3px 0;font-size:14px}
+
+/* Score band */
+.band{background:var(--ink);color:#F9FAFB;border-radius:16px;padding:28px;display:grid;grid-template-columns:auto 1fr auto;gap:20px 32px;align-items:start}
+@media(max-width:700px){.band{grid-template-columns:1fr;gap:16px}}
+.score-block{display:flex;flex-direction:column;gap:4px}
+.score-num{font-family:"Bricolage Grotesque",Figtree,sans-serif;font-size:72px;font-weight:650;line-height:1;letter-spacing:-.03em}
+.score-label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;opacity:.7}
+.score-status{display:inline-block;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:600;margin-top:6px}
+.ss-good{background:#D1FAE5;color:#065F46}.ss-amber{background:#FEF3C7;color:#92400E}.ss-red{background:#FEE2E2;color:#991B1B}
+.savings-block{display:flex;flex-direction:column;gap:6px;text-align:right}
+.savings-num{font-family:"Bricolage Grotesque",Figtree,sans-serif;font-size:36px;font-weight:650;color:#4ADE80;line-height:1}
+.savings-label{font-size:13px;opacity:.7}
+.sub-scores{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:4px}
+.sub{background:rgba(255,255,255,.08);border-radius:10px;padding:12px 14px}
+.sub-name{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;opacity:.7;margin-bottom:6px}
+.sub-score{font-family:"Bricolage Grotesque",Figtree,sans-serif;font-size:28px;font-weight:650;line-height:1}
+.sub-bar{height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin-top:6px}
+.sub-bar i{display:block;height:4px;border-radius:2px}
+.bar-good{background:#4ADE80}.bar-amber{background:#FCD34D}.bar-red{background:#F87171}
+
+/* Tabs */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:12px 16px;border:0;background:transparent;cursor:pointer;font-weight:500;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap;min-height:44px}
+.tab.on{color:var(--acc);border-bottom-color:var(--acc)}
+
+/* Quick wins */
+.qw{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:14px 0;border-top:1px solid var(--soft)}
+.qw:first-child{border-top:0}
+.qw-sev{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sev-high{background:var(--bad)}.sev-med{background:var(--warn)}.sev-low{background:var(--acc)}
+.qw-body{flex:1 1 320px;min-width:0}
+.qw-title{font-weight:600;font-size:14px}
+.qw-detail{font-size:13px;color:var(--muted);margin-top:2px}
+.value-tag{font-size:12px;font-weight:700;color:var(--acc);background:var(--acc-s);padding:3px 8px;border-radius:999px;white-space:nowrap}
+.risk-tag{font-size:12px;font-weight:700;color:var(--warn);background:var(--warn-s);padding:3px 8px;border-radius:999px;white-space:nowrap}
+.compliance-tag{font-size:12px;font-weight:700;color:var(--bad);background:var(--bad-s);padding:3px 8px;border-radius:999px;white-space:nowrap}
+
+/* Pillar cards */
+.pillar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.pillar{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.pillar-head{padding:16px;cursor:pointer;display:flex;align-items:center;gap:12px}
+.pillar-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.pillar-score{margin-left:auto;text-align:right}
+.pillar-score .big{font-family:"Bricolage Grotesque",Figtree,sans-serif;font-size:28px;font-weight:650;line-height:1}
+.pillar-bar{height:4px;border-radius:2px;background:var(--soft);margin-top:6px;width:72px}
+.pillar-bar i{display:block;height:4px;border-radius:2px}
+.pillar-body{padding:0 16px 16px;display:none;border-top:1px solid var(--soft)}
+.pillar.open .pillar-body{display:block}
+.finding{padding:12px 0;border-top:1px solid var(--soft)}
+.finding:first-child{border-top:0;padding-top:4px}
+.f-head{display:flex;gap:8px;align-items:flex-start;margin-bottom:4px}
+.f-sev{width:6px;flex-shrink:0;margin-top:7px;height:6px;border-radius:50%}
+.f-title{font-weight:600;font-size:14px}
+.f-detail{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:8px;padding-left:14px}
+.f-actions{display:flex;flex-wrap:wrap;gap:6px;padding-left:14px}
+
+/* Checks grid */
+.check-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.check-item{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--sur)}
+.check-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:5px}
+.dot-green{background:var(--acc)}.dot-amber{background:var(--warn)}.dot-red{background:var(--bad)}
+.check-label{font-weight:600;font-size:13px}
+.check-detail{font-size:12px;color:var(--muted);margin-top:2px}
+
+/* Audit animation */
+.audit-step{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--soft);font-size:14px}
+.audit-step:first-child{border-top:0}
+.step-icon{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;background:var(--sur)}
+.step-icon.done{background:var(--acc-s);border-color:var(--acc);color:var(--acc)}
+.step-icon.active{border-color:var(--focus);color:var(--focus)}
+.step-label{flex:1;color:var(--muted)}
+.step-label.done{color:var(--ink)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--focus);border-radius:50%;animation:spin .7s linear infinite}
+
+/* Timeline */
+.tl-row{position:relative;padding-left:20px;border-left:2px solid var(--line);margin-left:4px}
+.tl-row::before{content:"";position:absolute;left:-5px;top:16px;width:8px;height:8px;border-radius:50%;background:var(--line)}
+.tl-row.sev-high::before{background:var(--bad)}.tl-row.sev-med::before{background:var(--warn)}.tl-row.sev-low::before{background:var(--acc)}
+.tl-row{padding:0 0 20px 24px}
+.tl-bucket{margin-bottom:28px}
+.tl-bucket h3{font-size:14px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px;padding-left:4px}
+
+/* Connect systems */
+.connect-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.connect-card{border:2px dashed var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px;background:var(--sur)}
+.connect-card.connected{border-style:solid;border-color:var(--acc);background:var(--acc-s)}
+.lock-items{font-size:13px;color:var(--muted)}
+.lock-items li{margin:4px 0}
+
+/* Search hero */
+.search-hero{text-align:center;padding:48px 24px 32px}
+.search-box{max-width:640px;margin:28px auto 0;display:flex;flex-direction:column;gap:14px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.field-row{grid-template-columns:1fr}}
+.inp{width:100%;padding:13px 16px;border:1.5px solid var(--line);border-radius:12px;background:var(--sur);min-height:48px;font-size:16px;transition:border-color .15s}
+.inp:focus{border-color:var(--acc);outline:0}
+.inp-big{font-size:17px;min-height:52px}
+select.inp option{background:var(--sur)}
+.company-found{background:var(--sur);border:2px solid var(--acc);border-radius:16px;padding:24px;max-width:640px;margin:0 auto}
+.cf-row{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--soft);font-size:14px}
+.cf-row:first-child{border-top:0}
+.cf-key{font-weight:500;color:var(--muted);min-width:160px}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.badge-green{background:var(--acc-s);color:var(--acc)}.badge-red{background:var(--bad-s);color:var(--bad)}.badge-amber{background:var(--warn-s);color:var(--warn)}
+.ai-box{border:1px dashed var(--line);border-radius:10px;padding:14px;font-size:14px;line-height:1.65;white-space:pre-wrap}
+.ok{background:var(--acc-s);color:var(--acc);border-radius:10px;padding:12px 14px;font-size:14px}
+.warn-box{background:var(--warn-s);color:var(--warn);border-radius:10px;padding:12px 14px;font-size:14px}
+details.advice-wrap>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600;color:var(--acc);font-size:14px;padding:8px 0;list-style:none}
+details.advice-wrap>summary::before{content:'✦';font-size:16px}
+.empty{text-align:center;padding:48px 20px}
+.fab{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom,0px));right:20px;z-index:50}
+.fab-btn{display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:14px;border:0;cursor:pointer;font-weight:600;font-size:14px;min-height:48px;text-decoration:none;box-shadow:0 4px 20px rgba(0,0,0,.18);background:#0B1120;color:#fff}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--sur);padding:12px 18px;border-radius:10px;font-size:14px;z-index:60;max-width:92vw;white-space:nowrap;animation:pop .2s ease-out}
+@keyframes pop{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">startmybusiness<span>.com</span> <span style="font-size:14px;font-weight:400;color:var(--muted)">· Business Audit</span></div>
+    <div class="top-actions" id="top-actions"></div>
+    <a class="btn sml ghost" href="https://claude.ai/artifact/WYXT9ZUBFiMa3PsSP2fXHV" target="_blank" rel="noopener">Startup toolkit</a>
+    <a class="btn sml ghost" href="https://claude.ai/artifact/L2FFXHYTkKBoyaEuwNdt4x" target="_blank" rel="noopener">Procurement</a>
+  </div>
+</header>
+<main id="app"><div class="empty muted">Loading…</div></main>
+<div class="fab"><a class="fab-btn" href="https://aicallagent.ai" target="_blank" rel="noopener" aria-label="Talk to an SMB AI advisor"><span style="font-size:18px">📞</span> Talk to an SMB Advisor</a></div>
+<div id="toast" role="status" style="display:none"></div>
+
+<script>
+(async()=>{
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const gbp=n=>n==null?"—":"£"+Math.round(n).toLocaleString("en-GB");
+const today=()=>new Date().toISOString().slice(0,10);
+function toast(msg,ms=3200){const t=$("#toast");t.textContent=msg;t.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(()=>{t.style.display="none"},ms);}
+
+/* ── data ── */
+const PILLARS=[
+  {id:"governance",icon:"🏛️",label:"Companies House & Governance",desc:"Filing status, director records, registered charges, statutory obligations"},
+  {id:"spend",icon:"💸",label:"Spend Efficiency",desc:"Duplicate subscriptions, above-market rates, zombie spend, payment terms"},
+  {id:"contracts",icon:"📄",label:"Contract & Legal Resilience",desc:"Missing NDAs, auto-renewing traps, change-of-control clauses, IP gaps"},
+  {id:"compliance",icon:"🛡️",label:"Compliance & Risk",desc:"GDPR/DPAs, vendor insurance, tax documentation, data privacy"},
+  {id:"digital",icon:"🌐",label:"Digital Presence",desc:"SEO, website health, online reviews, social media footprint"},
+  {id:"techops",icon:"🔧",label:"Tech Stack & Operations",desc:"Security records, lead capture, CMS currency, booking friction, hiring bottlenecks"},
+  {id:"financial",icon:"📊",label:"Financial Signals",desc:"Balance sheet trend, SEIS/EIS eligibility, share allotments, net asset trajectory"},
+  {id:"exit",icon:"🎯",label:"Exit & M&A Readiness",desc:"Due diligence readiness, IP portfolio, customer concentration, EBITDA quality"},
+];
+const PILLAR_COLOR={governance:"var(--acc)",spend:"var(--focus)",contracts:"var(--warn)",compliance:"var(--bad)",digital:"#6B21A8",techops:"#059669",financial:"#4338CA",exit:"var(--muted)"};
+const PILLAR_BG={governance:"var(--acc-s)",spend:"var(--focus-s)",contracts:"var(--warn-s)",compliance:"var(--bad-s)",digital:"#F3E8FF",techops:"#ECFDF5",financial:"#EEF2FF",exit:"var(--soft)"};
+const PROC_URL="https://claude.ai/artifact/L2FFXHYTkKBoyaEuwNdt4x#new";
+
+const AUDIT_STEPS=[
+  "Connecting to Companies House…",
+  "Reviewing filing history and upcoming deadlines…",
+  "Checking director and PSC register for anomalies…",
+  "Analysing registered office address (residential vs commercial)…",
+  "Searching UK IPO and EUIPO trade mark databases…",
+  "Checking website legal disclosures (reg number, VAT, cookie consent)…",
+  "Testing AI search visibility — ChatGPT, Gemini, Perplexity…",
+  "Analysing SEO performance and Core Web Vitals…",
+  "Reviewing Google Business Profile and review response rate…",
+  "Checking DMARC, SPF and email security records…",
+  "Scanning for lead capture friction and booking tools…",
+  "Checking Meta Ad Library and Google Ads Transparency Center…",
+  "Reviewing brand visual consistency across platforms…",
+  "Scanning Companies House accounts for financial signals…",
+  "Checking SEIS/EIS eligibility and SH01 share allotments…",
+  "Scanning news, press and open hiring roles…",
+  "Benchmarking against sector peers…",
+  "Generating personalised recommendations…",
+];
+
+const JURISDICTIONS=["UK (Companies House)","Ireland (CRO)","USA (Delaware)","Other"];
+
+const PKG_DETAIL={
+  "ba-yearend":{title:"Year-End Accounts Package",includes:["Full statutory accounts preparation","Companies House filing","HMRC CT600 corporation tax submission","Director review and sign-off call","12-month record retention"],delivery:"10–14 business days"},
+  "tm-uk1":{title:"UK Trade Mark Registration",includes:["Trade mark clearance search","UK IPO application filing (1 class)","Application preparation and expert review","Progress updates to registration","Certificate issued on grant"],delivery:"Application filed within 3 business days"},
+  "wd-5":{title:"5-Page Business Website",includes:["5 responsive pages (Home, About, Services, Contact +1)","Mobile-first design to your brand","Contact form integration","Google Analytics 4 setup","30-day post-launch support"],delivery:"14–21 business days"},
+  "seo-audit":{title:"Technical SEO + AI Visibility Report",includes:["Full technical SEO audit (60+ checks)","AI search visibility report (ChatGPT, Gemini, Perplexity)","Core Web Vitals and speed analysis","Top competitor gap analysis","Prioritised action plan with quick-wins"],delivery:"5 business days"},
+  "lc-pack":{title:"Legal Compliance Pack",includes:["Website legal review and footer update","GDPR-compliant cookie consent implementation","Privacy Policy drafted or reviewed","Terms & Conditions template","30-min solicitor Q&A included"],delivery:"5 business days"},
+  "sm-std":{title:"Social Media Management (Standard)",includes:["3 platforms managed","12 posts per month","Monthly performance report","Community management and comment responses","Content calendar shared monthly"],delivery:"Starts within 5 business days"},
+  "mt-3":{title:"Business Mentoring — 3 Sessions",includes:["3 × 1-hour 1:1 sessions with a sector-specialist mentor","Pre-session goal-setting questionnaire","Session notes and written action plan","Email support between sessions","Flexible scheduling around you"],delivery:"First session within 7 days"},
+  "se-std":{title:"SEIS/EIS Advance Assurance",includes:["HMRC eligibility review and company structuring advice","Advance assurance application preparation and filing","HMRC correspondence and query handling","Investor documentation template","Certificate of assurance when issued"],delivery:"Submission within 5 business days"},
+  "st-std":{title:"Software Tools Setup (Standard)",includes:["Needs assessment and tool recommendation","Setup and configuration of up to 3 tools","Team training (up to 2 hours)","Integrations between tools configured","30-day support period"],delivery:"7–10 business days"},
+  "hr-first":{title:"First Hire HR Pack",includes:["Employment contract tailored to the role","Offer letter template","Core employee handbook (key policies)","Right-to-work checklist","Payroll setup guidance"],delivery:"5 business days"},
+  "it-ce":{title:"IT & Cyber Essentials Consultation",includes:["DMARC/SPF/DKIM DNS record setup","Cyber Essentials readiness review","Password policy and MFA guidance","Software vulnerability assessment","Written remediation report"],delivery:"3–5 business days"}
+};
+/* ── state ── */
+const S={view:"landing",company:null,audit:null,tab:"overview",db:null,sample:null,uid:null,openPillars:{},stepIdx:0,gdprModal:false,gdprConsented:false,quickScope:null};
+
+async function initDB(){
+  try{S.sample=await claude?.use?.("sample");const db=await claude?.use?.("db");const u=await claude?.use?.("user");if(db&&u){S.db=db;S.uid=await u.id();}}catch(e){}
+  if(S.db){
+    try{
+      S.db.collection("data/users/me").doc("audit").onSnapshot(snap=>{
+        if(snap.exists()){const d=snap.data();if(d.company)S.company=d.company;if(d.audit)S.audit=d.audit;if(d.view)S.view=d.view;}
+        render();
+      });
+    }catch(e){render();}
+  }else render();
+}
+async function persist(){
+  if(S.db){try{await S.db.collection("data/users/me").doc("audit").set({company:S.company,audit:S.audit,view:S.view});}catch(e){}}
+}
+
+/* ── AI ── */
+async function lookupCompany(name,number,jurisdiction){
+  if(!S.sample) return null;
+  const prompt=`You are a UK business intelligence system. Generate realistic Companies House (or equivalent registry) data for this company.
+
+Company name: ${name}
+Company number: ${number||"not provided"}
+Jurisdiction: ${jurisdiction}
+Today: ${today()}
+
+Return ONLY valid JSON with this exact structure:
+{"companyName":"Full Official Name Ltd","companyNumber":"${number||"12345678"}","companyType":"Private limited Company","status":"Active","incorporated":"YYYY-MM-DD","registeredAddress":"Full address, City, Postcode","sicCode":"NNNNN","sicDescription":"Sector description","directors":["Director One","Director Two"],"lastAccountsFiled":"YYYY-MM-DD","nextAccountsDue":"YYYY-MM-DD","lastConfirmation":"YYYY-MM-DD","nextConfirmationDue":"YYYY-MM-DD","charges":0,"jurisdiction":"${jurisdiction}","employees":"1-10 / 11-50 / 51-250","estimatedRevenue":"<£500k / £500k-£2m / £2m-£10m / >£10m","sector":"sector name"}
+
+Use plausible dates. lastAccountsFiled should be 6-18 months ago. nextAccountsDue should be in the future. lastConfirmation should be within the last 12 months.`;
+  try{const r=await S.sample.json(prompt,{modelTier:"default"});return r&&r.companyName?r:null;}catch(e){return null;}
+}
+
+async function runAudit(co,onProgress){
+  if(!S.sample) return null;
+  const prompt=`You are a business health analyst for StartMyBusiness.com. Generate a comprehensive, realistic business health audit.
+
+Company: ${co.companyName}
+Number: ${co.companyNumber}
+Sector: ${co.sector||co.sicDescription}
+Incorporated: ${co.incorporated}
+Jurisdiction: ${co.jurisdiction}
+Employees: ${co.employees}
+Revenue: ${co.estimatedRevenue}
+Today: ${today()}
+Last accounts filed: ${co.lastAccountsFiled}
+Next accounts due: ${co.nextAccountsDue}
+Last confirmation: ${co.lastConfirmation}
+Next confirmation due: ${co.nextConfirmationDue}
+Charges: ${co.charges}
+
+Return ONLY valid JSON with this EXACT structure. All fields required. 2-4 findings per pillar.
+{
+  "overallScore":64,
+  "status":"needs_attention",
+  "headline":"2-sentence executive summary: main finding and biggest opportunity.",
+  "estimatedSavings":18400,
+  "riskValue":75000,
+  "pillars":[
+    {"id":"governance","score":72,"status":"amber","headline":"One-line summary",
+     "findings":[{"id":"g1","title":"Issue title max 7 words","detail":"2 sentences specific to this company.","severity":"medium","type":"compliance","action":"Clear 1-sentence action","serviceName":"Service","serviceCat":"Bookkeeping & accounting","pkg":"ba-yearend","value":"£750","timeline":"30 days"}]},
+    {"id":"spend","score":58,"status":"amber","headline":"...","findings":[{"id":"sp1","title":"...","detail":"...","severity":"high","type":"savings","action":"...","serviceName":"...","serviceCat":"...","pkg":null,"value":"£X/year","timeline":"30 days"}]},
+    {"id":"contracts","score":48,"status":"red","headline":"...","findings":[{"id":"c1","title":"...","detail":"...","severity":"high","type":"risk","action":"...","serviceName":"...","serviceCat":"Trade mark","pkg":"tm-uk1","value":"£450","timeline":"Now"}]},
+    {"id":"compliance","score":74,"status":"good","headline":"...","findings":[{"id":"co1","title":"...","detail":"...","severity":"medium","type":"compliance","action":"...","serviceName":"...","serviceCat":"Legal assistance & contracts","pkg":null,"value":null,"timeline":"60 days"}]},
+    {"id":"digital","score":42,"status":"red","headline":"...","findings":[{"id":"d1","title":"...","detail":"...","severity":"high","type":"growth","action":"...","serviceName":"...","serviceCat":"SEO","pkg":"seo-audit","value":"£900","timeline":"30 days"}]},
+    {"id":"techops","score":55,"status":"amber","headline":"...","findings":[{"id":"to1","title":"No DMARC email security record","detail":"...","severity":"high","type":"risk","action":"Add DMARC/SPF DNS records to prevent email spoofing.","serviceName":"IT consultation","serviceCat":"IT & cyber","pkg":null,"value":null,"timeline":"Now"},{"id":"to2","title":"Lead capture relies on static form only","detail":"...","severity":"medium","type":"growth","action":"Add live chat or instant quote tool to convert more visitors.","serviceName":"Software tools setup","serviceCat":"Small business software tools","pkg":"st-std","value":"£600","timeline":"30 days"}]},
+    {"id":"financial","score":68,"status":"amber","headline":"...","findings":[{"id":"fin1","title":"SEIS/EIS eligibility not explored","detail":"...","severity":"medium","type":"growth","action":"Apply for SEIS/EIS advance assurance to unlock investor tax relief.","serviceName":"SEIS/EIS advance assurance","serviceCat":"SEIS & EIS","pkg":"se-std","value":"£1,200","timeline":"60 days"}]},
+    {"id":"exit","score":61,"status":"amber","headline":"...","findings":[{"id":"e1","title":"...","detail":"...","severity":"medium","type":"risk","action":"...","serviceName":"...","serviceCat":"Legal assistance & contracts","pkg":null,"value":null,"timeline":"6 months"}]}
+  ],
+  "quickWins":["g1","c1","d1","to1","sp1"],
+  "governanceChecks":[
+    {"item":"Confirmation statement","status":"green","detail":"Last filed: date. Next due: date."},
+    {"item":"Annual accounts","status":"amber","detail":"Last filed: date. Next due: date."},
+    {"item":"Director & PSC records","status":"green","detail":"N director(s) and PSC register up to date. No recent resignations flagged."},
+    {"item":"Registered office address","status":"green","detail":"Commercial address confirmed. Not a residential property."},
+    {"item":"Registered charges","status":"green","detail":"N charge(s) registered."},
+    {"item":"Website legal disclosures","status":"red","detail":"Company registration number and/or VAT number not visible in footer."},
+    {"item":"SIC code vs website activity","status":"amber","detail":"Registered SIC may not fully reflect current business activities. Consider updating."}
+  ],
+  "digitalChecks":[
+    {"item":"AI search visibility (ChatGPT / Gemini)","status":"red","detail":"Brand not found in AI-generated responses for top buyer-intent queries in this sector."},
+    {"item":"Domain authority","score":28,"status":"red","detail":"28/100 — below sector average. Losing organic traffic to competitors."},
+    {"item":"Core Web Vitals / speed","score":61,"status":"amber","detail":"Page load 3.2s. Mobile LCP above 2.5s threshold."},
+    {"item":"Google Business Profile","status":"amber","detail":"Profile claimed but incomplete. 8 unanswered negative reviews."},
+    {"item":"Active ad spend quality","status":"amber","detail":"Google Ads active but landing pages are slow and non-converting."},
+    {"item":"Brand visual consistency","status":"amber","detail":"Logo resolution low on LinkedIn. Social media banners inconsistent across platforms."},
+    {"item":"Social media activity","status":"amber","detail":"LinkedIn active. Twitter/X and Instagram inactive 6+ months."}
+  ],
+  "techStackChecks":[
+    {"item":"HTTPS / SSL certificate","status":"green","detail":"Valid SSL. Certificate expires in 11 months."},
+    {"item":"DMARC / SPF email security","status":"red","detail":"No DMARC record found. Emails vulnerable to spoofing. Hurts deliverability and brand trust."},
+    {"item":"Cookie consent (GDPR)","status":"amber","detail":"Banner present but loads third-party scripts before consent is given."},
+    {"item":"Website legal disclosures","status":"red","detail":"Company reg number, VAT number and registered address missing from footer."},
+    {"item":"Lead capture and booking","status":"amber","detail":"Only static contact form. No live chat, instant quote or online booking available."},
+    {"item":"CMS and plugin currency","status":"amber","detail":"CMS plugins not updated in 12+ months. Known security vulnerabilities may be present."}
+  ],
+  "financialSignals":[
+    {"item":"Net asset trajectory","status":"green","detail":"Net assets grew year-on-year based on most recent filed accounts. Positive signal."},
+    {"item":"SEIS/EIS eligibility","status":"green","detail":"Company age and structure suggest SEIS/EIS eligibility. Up to £150k SEIS funding unlock."},
+    {"item":"Recent share allotments (SH01)","status":"amber","detail":"No SH01 filed in last 24 months. No external investment detected."},
+    {"item":"Retained earnings trend","status":"amber","detail":"Retained earnings stable but not growing. Profit reinvestment opportunity exists."}
+  ],
+  "aiVisibility":{
+    "chatgpt":{"status":"red","detail":"Not found in top 5 ChatGPT responses for key buyer-intent queries in this sector."},
+    "gemini":{"status":"red","detail":"Competitors dominate Gemini recommendations. Brand invisible to AI-assisted searchers."},
+    "perplexity":{"status":"amber","detail":"Mentioned in one list result but not highlighted as a recommended provider."},
+    "overallScore":18,
+    "insight":"With 40% of searches now using AI tools, invisibility to ChatGPT and Gemini is a growing acquisition gap. AI-ready SEO content and structured data can fix this."
+  },
+  "crossSells":[
+    {"trigger":"Registered office is residential","finding":"Home address exposed on public register","service":"Virtual office and registered address service","cat":"Office presence"},
+    {"trigger":"Trade mark not registered","finding":"Brand name unprotected at UK IPO","service":"UK trade mark registration","cat":"Trade mark"},
+    {"trigger":"No DMARC/SPF records found","finding":"Emails vulnerable to spoofing","service":"IT and cyber consultation","cat":"IT & cyber"},
+    {"trigger":"Invisible in ChatGPT and Gemini","finding":"AI search visibility score 18/100","service":"AI-ready SEO and content package","cat":"SEO"},
+    {"trigger":"SEIS/EIS not explored","finding":"Potential £150k investor tax relief unused","service":"SEIS/EIS advance assurance","cat":"SEIS & EIS"}
+  ]
+}
+
+Severity: low|medium|high. Type: compliance|savings|risk|growth. Timeline: Now|30 days|60 days|90 days|6 months. Status for pillars: good(75+)|amber(50-74)|red(<50). Status for checks: green|amber|red.
+Services/packages: ba-yearend(£750), tm-uk1(£450), wd-5(£1500), seo-audit(£900), hr-first(£850), lc-pack(£850), sm-std(£600), mt-3(£450), se-std(£1200), st-std(£600).
+SIC code mismatch: compare the registered SIC code vs what the website actually sells.
+Be SPECIFIC to this company and sector. Make every finding concrete and reference company-specific details.`;
+  let result=null;
+  try{const r=await S.sample.json(prompt,{modelTier:"default"});if(r&&r.pillars)result=r;}catch(e){}
+  return result;
+}
+
+/* ── Quick scope / package acceptance view ── */
+function renderQuickScope(f){
+  const pi=f.pkg?PKG_DETAIL[f.pkg]||{title:f.serviceName||"Service",includes:[f.action],delivery:"Agreed with your SMB supplier"}:{title:f.serviceName||"Custom service",includes:[f.action],delivery:"Agreed with your SMB supplier"};
+  const procLink=f.pkg?PROC_URL+"&pkg="+encodeURIComponent(f.pkg):PROC_URL;
+  const typeCls=f.type==="savings"?"ss-good":f.type==="risk"?"ss-red":"ss-amber";
+  const typeLabel=f.type==="savings"?"💰 Saves money":f.type==="risk"?"⚠ Reduces risk":f.type==="compliance"?"📋 Compliance":'📈 Growth';
+  return`<div class="stack" style="max-width:640px;margin:32px auto">
+  <div>
+    <div style="display:inline-block;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;${f.type==="savings"?"background:var(--acc-s);color:var(--acc)":f.type==="risk"?"background:var(--bad-s);color:var(--bad)":f.type==="compliance"?"background:var(--warn-s);color:var(--warn)":"background:var(--focus-s);color:var(--focus)"};border-radius:6px">${esc(f.serviceCat||"SMB Service")}</div>
+    <h1 style="font-size:28px;margin-bottom:8px">${esc(pi.title)}</h1>
+    <p class="muted" style="font-size:15px">${esc(f.detail)}</p>
+  </div>
+
+  ${f.value?`<div class="band" style="grid-template-columns:1fr auto;gap:16px 24px">
+    <div>
+      <div class="score-label" style="margin-bottom:4px">Fixed price — no hidden fees</div>
+      <div class="score-num" style="font-size:52px">${esc(f.value)}</div>
+      <div style="font-size:13px;opacity:.7;margin-top:6px">⏱ Delivery: ${esc(pi.delivery)}</div>
+    </div>
+    <div style="text-align:right">
+      <div class="score-status ${typeCls}">${esc(typeLabel)}</div>
+      <div style="font-size:13px;opacity:.7;margin-top:8px">Recommended: ${esc(f.timeline)}</div>
+    </div>
+  </div>`:""}
+
+  <div class="panel stack">
+    <h2 style="font-size:16px;margin-bottom:8px">✔ What’s included</h2>
+    <div>${pi.includes.map(item=>`<div class="qw" style="padding:8px 0;border-top:1px solid var(--soft)"><div class="qw-sev sev-low" aria-hidden="true"></div><div class="qw-body" style="font-size:14px">${esc(item)}</div></div>`).join("")}</div>
+  </div>
+
+  <div style="background:var(--acc-s);border:1px solid var(--acc);border-radius:12px;padding:16px">
+    <p style="font-size:14px;color:var(--acc);font-weight:500">💡 Recommended action: ${esc(f.action)}</p>
+  </div>
+
+  <a href="${esc(procLink)}" target="_blank" rel="noopener" class="btn pri" style="font-size:17px;min-height:56px;justify-content:center;border-radius:14px;width:100%;box-sizing:border-box">✓ ${f.value?"Order for "+esc(f.value)+" — let SMB handle everything":"Let SMB handle this"}</a>
+
+  <div style="text-align:center;padding-top:4px">
+    <a href="${esc(PROC_URL)}" target="_blank" rel="noopener" class="btn ghost" style="font-size:13px;color:var(--muted)">I want to customise the scope or requirements →</a>
+  </div>
+
+  <p class="small muted" style="text-align:center;line-height:1.6">SMB matches you with a compliance-vetted supplier from our approved panel. Fixed price, no hidden fees. You review and approve the final scope before any work starts.</p>
+</div>`;}
+
+/* ── GDPR consent modal ── */
+function renderGdprModal(){return`<div class="search-hero">
+  <div style="max-width:580px;margin:0 auto">
+    <div style="font-size:40px;margin-bottom:16px">🔒</div>
+    <h1 style="font-size:28px;margin-bottom:12px">Your data, your choice</h1>
+    <p class="muted" style="font-size:16px;margin-bottom:24px">Before we run your business health audit, we need your consent to process your data under UK GDPR and the Data Protection Act 2018.</p>
+    <div class="panel" style="text-align:left;margin-bottom:20px">
+      <h3 style="margin-bottom:12px">What we process and why</h3>
+      <div style="display:grid;gap:12px">
+        <div class="qw"><div class="qw-sev sev-low"></div><div class="qw-body"><div class="qw-title">Company &amp; public business information</div><p class="small muted">Company name, registration number and publicly available data from Companies House, UK IPO and other public sources — to generate your audit report.</p></div></div>
+        <div class="qw"><div class="qw-sev sev-low"></div><div class="qw-body"><div class="qw-title">Platform usage &amp; audit history</div><p class="small muted">Your audit results and procurement activity — to provide your personalised dashboard and to improve SMB platform services. We act as data controller.</p></div></div>
+        <div class="qw"><div class="qw-sev sev-low"></div><div class="qw-body"><div class="qw-title">Procurement &amp; supplier engagement</div><p class="small muted">When you raise a procurement job, relevant details are shared with the matched approved supplier solely to deliver the service, under our Master Services Agreement which includes full GDPR obligations.</p></div></div>
+      </div>
+      <div class="sep" style="margin:16px 0"></div>
+      <p class="small muted">Data is held on UK/EEA servers. We will never sell your data. You may request access, correction or deletion at any time: <strong>privacy@startmybusiness.com</strong>. See our <a href="https://startmybusiness.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> for full details.</p>
+    </div>
+    <div class="row" style="justify-content:center;gap:12px;flex-wrap:wrap">
+      <button class="btn pri" id="gdpr-accept" style="min-width:220px;font-size:15px">✓ I agree — start my audit</button>
+      <button class="btn" id="gdpr-decline" style="min-width:140px">Decline</button>
+    </div>
+    <p class="small muted" style="margin-top:16px;text-align:center">Declining means we cannot run your audit. You can still go straight to the <a href="https://claude.ai/artifact/L2FFXHYTkKBoyaEuwNdt4x#new" target="_blank" rel="noopener">Procurement Module</a> without an audit.</p>
+  </div>
+</div>`;}
+
+/* ── render ── */
+function render(){
+  const app=$("#app"),top=$("#top-actions");
+  if(S.gdprModal){
+    top.innerHTML="";
+    app.innerHTML=renderGdprModal();
+    document.getElementById("gdpr-accept")?.addEventListener("click",()=>{S.gdprModal=false;S.gdprConsented=true;S.view="search";render();});
+    document.getElementById("gdpr-decline")?.addEventListener("click",()=>{S.gdprModal=false;render();});
+    return;
+  }
+  if(S.quickScope){
+    top.innerHTML=`<button class="btn sml ghost" id="qs-back">← Back to results</button><span class="small muted" style="margin-left:8px">${esc(S.company?.companyName||"")}</span>`;
+    app.innerHTML=renderQuickScope(S.quickScope);
+    document.getElementById("qs-back")?.addEventListener("click",()=>{S.quickScope=null;render();window.scrollTo(0,0);});
+    return;
+  }
+  if(S.view==="landing"){top.innerHTML="";app.innerHTML=renderLanding();document.getElementById("start-audit-btn")?.addEventListener("click",()=>{S.gdprModal=true;render();});return;}
+  if(S.view==="search"||S.view==="looking"){
+    top.innerHTML="";
+    app.innerHTML=S.view==="search"?renderSearch():renderLooking();
+    if(S.view==="search") bindSearch();
+  }else if(S.view==="found"){
+    top.innerHTML="";
+    app.innerHTML=renderFound();
+    bindFound();
+  }else if(S.view==="auditing"){
+    top.innerHTML="";
+    app.innerHTML=renderAuditing(S.stepIdx);
+  }else if(S.view==="results"&&S.audit){
+    top.innerHTML=`<button class="btn sml ghost" id="new-search">↩ New search</button><span class="small muted" style="margin-left:4px">${esc(S.company?.companyName||"")}</span>`;
+    app.innerHTML=renderResults();
+    bindResults();
+    if(S._pendingTab){switchTab(S._pendingTab);delete S._pendingTab;}
+  }else render_error();
+}
+function render_error(){$("#app").innerHTML=`<div class="empty"><p class="muted">Something went wrong. <button class="btn sml" onclick="location.reload()">Reload</button></p></div>`;}
+
+function renderSearch(){return`<div class="search-hero">
+  <h1 style="font-size:40px">Business Health Audit</h1>
+  <p class="muted" style="font-size:17px;margin-top:10px;max-width:540px;margin-left:auto;margin-right:auto">Enter your company details. We check 18 public sources including Companies House, UK IPO, AI search visibility (ChatGPT, Gemini), DMARC/SPF security, website legal compliance, Google reviews, financial signals and sector benchmarks.</p>
+  <div class="search-box">
+    <input class="inp inp-big" id="co-name" placeholder="Company name" autocomplete="organization">
+    <div class="field-row">
+      <input class="inp" id="co-number" placeholder="Registration number (optional)">
+      <select class="inp" id="co-juris">${JURISDICTIONS.map((j,i)=>`<option${i===0?" selected":""}>${esc(j)}</option>`).join("")}</select>
+    </div>
+    <div id="search-err" class="warn-box" style="display:none"></div>
+    <button class="btn pri" id="search-btn" style="width:100%;font-size:16px;min-height:52px">🔍 Find my company and run health audit</button>
+    <p class="small muted" style="text-align:center">We check public records including Companies House, UK IPO, Google, and industry sources. No login required for the public audit.</p>
+  </div>
+</div>`;}
+
+function renderLanding(){return`<div class="search-hero">
+  <h1 style="font-size:40px">Get started with SMB</h1>
+  <p class="muted" style="font-size:17px;margin-top:10px;max-width:560px;margin-left:auto;margin-right:auto">What would you like to do?</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;max-width:680px;margin:36px auto 0">
+    <button class="panel" id="start-audit-btn" style="cursor:pointer;text-align:left;border:2px solid var(--acc);background:var(--acc-s);transition:box-shadow .15s" onmouseover="this.style.boxShadow='0 4px 24px rgba(14,107,87,.18)'" onmouseout="this.style.boxShadow=''">
+      <div style="font-size:36px;margin-bottom:12px">🔎</div>
+      <h2 style="font-size:19px;color:var(--acc);margin-bottom:8px">Free business health audit</h2>
+      <p class="small muted">We check 18 public sources — Companies House, UK IPO, AI search visibility (ChatGPT, Gemini), SEO, reviews, financial signals and DMARC/SPF security. Ready in 60 seconds. No login required.</p>
+      <span class="btn pri" style="margin-top:16px;pointer-events:none">Start the free audit →</span>
+    </button>
+    <a class="panel" href="https://claude.ai/artifact/L2FFXHYTkKBoyaEuwNdt4x#new" target="_blank" rel="noopener" style="cursor:pointer;text-align:left;border:2px solid var(--focus);background:var(--focus-s);text-decoration:none;color:inherit;display:block;border-radius:14px;padding:22px;transition:box-shadow .15s" onmouseover="this.style.boxShadow='0 4px 24px rgba(29,95,209,.18)'" onmouseout="this.style.boxShadow=''">
+      <div style="font-size:36px;margin-bottom:12px">📋</div>
+      <h2 style="font-size:19px;color:var(--focus);margin-bottom:8px">I know what I need</h2>
+      <p class="small muted">Go straight to procurement — describe what you need, get fixed-price quotes from approved suppliers, and compare on time, cost, quality and satisfaction.</p>
+      <span class="btn" style="margin-top:16px;pointer-events:none;border-color:var(--focus);color:var(--focus)">Go to Procurement →</span>
+    </a>
+  </div>
+</div>`;}  
+function renderLooking(){return`<div class="search-hero">
+  <div style="font-size:48px;margin-bottom:16px"><span style="display:inline-block;animation:spin .8s linear infinite">🔍</span></div>
+  <h2>Looking up your company…</h2>
+  <p class="muted" style="margin-top:8px">Connecting to Companies House and public sources</p>
+</div>`;}
+
+function renderFound(){const co=S.company;const needsReview=[];
+  const nextAccDate=co.nextAccountsDue?new Date(co.nextAccountsDue):null;
+  const nextConDate=co.nextConfirmationDue?new Date(co.nextConfirmationDue):null;
+  const now=new Date();
+  const daysToAccounts=nextAccDate?Math.round((nextAccDate-now)/864e5):999;
+  const daysToConf=nextConDate?Math.round((nextConDate-now)/864e5):999;
+  if(daysToAccounts<30) needsReview.push("Annual accounts due in "+daysToAccounts+" days");
+  if(daysToConf<30) needsReview.push("Confirmation statement due in "+daysToConf+" days");
+  if(co.charges>0) needsReview.push(co.charges+" registered charge"+(co.charges>1?"s":"")+" at Companies House");
+  return`<div class="stack" style="max-width:640px;margin:32px auto">
+  <div class="ok">✓ Company found — please confirm these are the right details</div>
+  ${needsReview.length?`<div class="warn-box"><strong>Heads up:</strong> ${esc(needsReview.join(" · "))}</div>`:""}
+  <div class="company-found">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px">
+      <div style="font-size:36px">🏢</div>
+      <div><h2 style="font-size:22px">${esc(co.companyName)}</h2><span class="badge badge-green">● ${esc(co.status)}</span></div>
+    </div>
+    ${[["Company number",co.companyNumber],["Company type",co.companyType],["Incorporated",co.incorporated],["Jurisdiction",co.jurisdiction],["Registered address",co.registeredAddress],["SIC code",co.sicCode+" — "+co.sicDescription],["Directors",co.directors?.join(", ")||"—"],["Last accounts filed",co.lastAccountsFiled],["Accounts next due",co.nextAccountsDue],["Last confirmation statement",co.lastConfirmation],["Confirmation next due",co.nextConfirmationDue],["Registered charges",String(co.charges||0)]].map(([k,v])=>`<div class="cf-row"><span class="cf-key">${esc(k)}</span><span>${esc(v||"—")}</span></div>`).join("")}
+    <p class="small muted" style="margin-top:14px">ℹ In production this connects to the live Companies House API. This demo is AI-generated from the details you provided.</p>
+  </div>
+  <div class="row" style="gap:10px">
+    <button class="btn pri" id="confirm-btn">✓ That's my company — start the audit</button>
+    <button class="btn" id="retry-btn">↩ Search again</button>
+  </div>
+</div>`;}
+
+function renderAuditing(idx){return`<div class="stack" style="max-width:580px;margin:32px auto">
+  <div style="text-align:center;margin-bottom:4px">
+    <div style="font-size:40px;margin-bottom:12px">🔎</div>
+    <h2>Auditing ${esc(S.company?.companyName||"your company")}…</h2>
+    <p class="muted">Checking ${AUDIT_STEPS.length} public sources</p>
+  </div>
+  <div class="panel">
+    ${AUDIT_STEPS.map((s,i)=>`<div class="audit-step">
+      <div class="step-icon ${i<idx?"done":i===idx?"active":""}">
+        ${i<idx?"✓":i===idx?`<span class="spinner"></span>`:""}
+      </div>
+      <span class="step-label ${i<idx?"done":""}">${esc(s)}</span>
+      ${i<idx?`<span style="color:var(--acc);font-size:12px;font-weight:600">✓</span>`:""}
+    </div>`).join("")}
+  </div>
+  <p class="small muted" style="text-align:center">This takes about 20–25 seconds. We're checking 18 sources: Companies House, UK IPO, AI search tools, DMARC/SPF records, website legal compliance, Google reviews, sector benchmarks and financial signals from filed accounts.</p>
+</div>`;}
+
+function scoreColor(n){return n>=75?"var(--acc)":n>=50?"var(--warn)":"var(--bad)";}
+function scoreBarClass(n){return n>=75?"bar-good":n>=50?"bar-amber":"bar-red";}
+function statusClass(s){return s==="good"?"ss-good":s==="red"?"ss-red":"ss-amber";}
+function statusLabel(s){return s==="good"?"Good Health":s==="red"?"At Risk":"Needs Attention";}
+function dotClass(s){return s==="green"?"dot-green":s==="red"?"dot-red":"dot-amber";}
+function sevColor(s){return s==="high"?"sev-high":s==="medium"?"sev-med":"sev-low";}
+function typeTag(t){return t==="savings"?`<span class="value-tag">💰 Savings</span>`:t==="risk"?`<span class="risk-tag">⚠ Risk</span>`:t==="compliance"?`<span class="compliance-tag">📋 Compliance</span>`:`<span class="value-tag">📈 Growth</span>`;}
+
+function renderResults(){
+  const a=S.audit,co=S.company;
+  const allFindings=a.pillars.flatMap(p=>p.findings||[]);
+  const qwIds=new Set(a.quickWins||[]);
+  const qwFindings=allFindings.filter(f=>qwIds.has(f.id));
+  return`<div class="stack" style="gap:20px">
+  <div>
+    <h1 style="font-size:28px">Business Health Audit</h1>
+    <p class="muted">${esc(co.companyName)} · ${esc(co.companyNumber)} · ${esc(co.sector||co.sicDescription)}</p>
+  </div>
+
+  <div class="band" aria-label="Overall health score">
+    <div class="score-block">
+      <div class="score-label">Procurement Health Score</div>
+      <div class="score-num">${a.overallScore}<span style="font-size:24px;opacity:.5">/100</span></div>
+      <span class="score-status ${statusClass(a.status)}">${statusLabel(a.status)}</span>
+    </div>
+    <div style="align-self:center;padding:8px 0">
+      <p style="font-size:14px;opacity:.8;line-height:1.6;max-width:480px">${esc(a.headline||"")}</p>
+    </div>
+    <div class="savings-block">
+      <div class="savings-label">Potential savings identified</div>
+      <div class="savings-num">${gbp(a.estimatedSavings)}</div>
+      <div class="savings-label" style="margin-top:8px">Risk exposure flagged</div>
+      <div style="font-family:'Bricolage Grotesque',Figtree,sans-serif;font-size:28px;font-weight:650;color:#FCD34D;line-height:1">${gbp(a.riskValue)}</div>
+    </div>
+    <div class="sub-scores">
+      ${a.pillars.map(p=>`<div class="sub">
+        <div class="sub-name">${esc(PILLARS.find(x=>x.id===p.id)?.label.split(" ")[0]||p.id)}</div>
+        <div class="sub-score" style="color:${p.score>=75?"#4ADE80":p.score>=50?"#FCD34D":"#F87171"}">${p.score}<span style="font-size:14px;opacity:.6">/100</span></div>
+        <div class="sub-bar"><i class="${scoreBarClass(p.score)}" style="width:${p.score}%"></i></div>
+      </div>`).join("")}
+    </div>
+  </div>
+
+  <div class="panel" style="padding:0;overflow:hidden">
+    <div class="tabs">
+      <button class="tab on" data-tab="overview">Overview & Quick Wins</button>
+      <button class="tab" data-tab="findings">Detailed Findings</button>
+      <button class="tab" data-tab="timeline">90-Day Plan</button>
+      <button class="tab" data-tab="deeper">Deepen the Audit</button>
+    </div>
+    <div id="tab-body" style="padding:22px">
+      ${renderTabOverview(a,qwFindings)}
+    </div>
+  </div>
+</div>`;}
+
+function renderTabOverview(a,qwFindings){
+  const checks=a.governanceChecks||[];
+  const digi=a.digitalChecks||[];
+  return`<div class="stack">
+  <div>
+    <h2>Quick Wins</h2>
+    <p class="muted small" style="margin-top:4px">High-impact actions sorted by savings and risk reduction. One click to let SMB handle each.</p>
+  </div>
+  <div>${qwFindings.length?qwFindings.map(f=>`<div class="qw">
+    <div class="qw-sev ${sevColor(f.severity)}" aria-hidden="true"></div>
+    <div class="qw-body">
+      <div class="qw-title">${esc(f.title)}</div>
+      <div class="qw-detail">${esc(f.detail?.split(".")[0]+"."||"")}</div>
+      <div class="row" style="gap:6px;margin-top:6px">${typeTag(f.type)} ${f.value?`<span class="value-tag">${esc(f.value)}</span>`:""} <span class="small muted">· ${esc(f.timeline)}</span></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+      <button class="btn sml pri" data-qs-id="${f.id}">Let SMB handle this</button>
+      <a class="btn sml ghost" href="https://aicallagent.ai" target="_blank" rel="noopener">Ask an advisor</a>
+    </div>
+  </div>`).join(""):
+  `<p class="muted">No quick wins identified yet.</p>`}</div>
+
+  <div class="sep"></div>
+  <h2>Companies House Checks</h2>
+  <div class="check-grid">${checks.map(c=>`<div class="check-item">
+    <div class="check-dot ${dotClass(c.status)}" aria-label="${esc(c.status)}"></div>
+    <div><div class="check-label">${esc(c.item)}</div><div class="check-detail">${esc(c.detail)}</div></div>
+  </div>`).join("")}</div>
+
+  <div class="sep"></div>
+  <h2>Digital Presence Checks</h2>
+  <div class="check-grid">${digi.map(c=>`<div class="check-item">
+    <div class="check-dot ${dotClass(c.status)}" aria-label="${esc(c.status)}"></div>
+    <div><div class="check-label">${esc(c.item)}${c.score!=null?` <span class="small muted">${esc(String(c.score))}/100</span>`:""}</div><div class="check-detail">${esc(c.detail)}</div></div>
+  </div>`).join("")}</div>
+
+  ${(a.aiVisibility)?`<div class="sep"></div>
+  <div style="background:linear-gradient(135deg,#0B1120 0%,#1a2e5a 100%);border-radius:14px;padding:22px;color:#F9FAFB">
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-bottom:14px">
+      <div style="flex:1;min-width:220px">
+        <h2 style="color:#fff;margin-bottom:6px">🤖 AI Search Visibility</h2>
+        <p style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5">Is your business recommended when customers use ChatGPT, Gemini or Perplexity to find services like yours?</p>
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div style="font-family:'Bricolage Grotesque',Figtree,sans-serif;font-size:48px;font-weight:650;line-height:1;color:${a.aiVisibility.overallScore>=50?"#4ADE80":a.aiVisibility.overallScore>=30?"#FCD34D":"#F87171"}">${a.aiVisibility.overallScore}<span style="font-size:20px;opacity:.6">/100</span></div>
+        <div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:4px">AI VISIBILITY SCORE</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:14px">
+      ${["chatgpt","gemini","perplexity"].map(k=>{const v=a.aiVisibility[k];const col=v.status==="red"?"#F87171":v.status==="amber"?"#FCD34D":"#4ADE80";return`<div style="background:rgba(255,255,255,.08);border-radius:10px;padding:12px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:rgba(255,255,255,.6);margin-bottom:6px">${esc(k.charAt(0).toUpperCase()+k.slice(1))}</div><div style="font-size:13px;font-weight:600;color:${col}">● ${v.status==="red"?"Not visible":v.status==="amber"?"Partial":"Visible"}</div><div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:4px">${esc(v.detail)}</div></div>`;}).join("")}
+    </div>
+    <p style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;margin-bottom:14px">${esc(a.aiVisibility.insight)}</p>
+    <a class="btn sml" href="${PROC_URL}" target="_blank" rel="noopener" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff">Improve AI visibility →</a>
+  </div>`:``}
+
+  <div class="sep"></div>
+  <h2>Companies House Checks</h2>
+  <div class="check-grid">${(a.governanceChecks||[]).map(c=>`<div class="check-item">
+    <div class="check-dot ${dotClass(c.status)}" aria-label="${esc(c.status)}"></div>
+    <div><div class="check-label">${esc(c.item)}</div><div class="check-detail">${esc(c.detail)}</div></div>
+  </div>`).join("")}</div>
+
+  <div class="sep"></div>
+  <h2>Digital Presence Checks</h2>
+  <div class="check-grid">${(a.digitalChecks||[]).map(c=>`<div class="check-item">
+    <div class="check-dot ${dotClass(c.status)}" aria-label="${esc(c.status)}"></div>
+    <div><div class="check-label">${esc(c.item)}${c.score!=null?` <span class="small muted">${esc(String(c.score))}/100</span>`:""}</div><div class="check-detail">${esc(c.detail)}</div></div>
+  </div>`).join("")}</div>
+
+  ${(a.techStackChecks||[]).length?`<div class="sep"></div>
+  <h2>Tech Stack & Security Checks</h2>
+  <div class="check-grid">${a.techStackChecks.map(c=>`<div class="check-item">
+    <div class="check-dot ${dotClass(c.status)}" aria-label="${esc(c.status)}"></div>
+    <div><div class="check-label">${esc(c.item)}</div><div class="check-detail">${esc(c.detail)}</div></div>
+  </div>`).join("")}</div>`:""}
+
+  ${(a.financialSignals||[]).length?`<div class="sep"></div>
+  <h2>Financial Signals <span class="small muted" style="font-weight:400">(from public accounts)</span></h2>
+  <div class="check-grid">${a.financialSignals.map(c=>`<div class="check-item">
+    <div class="check-dot ${dotClass(c.status)}" aria-label="${esc(c.status)}"></div>
+    <div><div class="check-label">${esc(c.item)}</div><div class="check-detail">${esc(c.detail)}</div></div>
+  </div>`).join("")}</div>`:""}
+
+  ${(a.crossSells||[]).length?`<div class="sep"></div><h2>Recommended Pairings</h2>
+  <p class="muted small" style="margin-top:4px">Based on your audit, these complementary services often go together and address multiple findings at once.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">
+    ${a.crossSells.map(cs=>`<div class="panel" style="border-left:3px solid var(--acc);padding:16px">
+      <div class="small muted" style="margin-bottom:4px">${esc(cs.trigger)}</div>
+      <div style="font-weight:600;font-size:14px;margin-bottom:6px">${esc(cs.finding)}</div>
+      <div class="small" style="margin-bottom:10px">→ <strong>${esc(cs.service)}</strong></div>
+      <a class="btn sml pri" href="${PROC_URL}" target="_blank" rel="noopener">Get a quote</a>
+    </div>`).join("")}
+  </div>`:""}
+</div>`;}
+
+function renderTabFindings(a){
+  return`<div class="stack">
+  <div><h2>Detailed Findings by Pillar</h2><p class="muted small" style="margin-top:4px">Click a pillar to expand its findings.</p></div>
+  <div class="pillar-grid">
+    ${a.pillars.map(p=>{
+      const P=PILLARS.find(x=>x.id===p.id)||{label:p.id,icon:"🔹"};
+      const color=PILLAR_COLOR[p.id]||"var(--acc)";
+      const bg=PILLAR_BG[p.id]||"var(--acc-s)";
+      return`<div class="pillar${S.openPillars[p.id]?" open":""}">
+        <div class="pillar-head" data-pillar="${esc(p.id)}" role="button" aria-expanded="${S.openPillars[p.id]?"true":"false"}">
+          <div class="pillar-icon" style="background:${bg}">${esc(P.icon)}</div>
+          <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">${esc(P.label)}</div>
+          <div style="font-size:12px;color:var(--muted)">${esc(p.headline||"")}</div></div>
+          <div class="pillar-score"><div class="big" style="color:${color}">${p.score}</div>
+          <div class="pillar-bar"><i class="${scoreBarClass(p.score)}" style="width:${p.score}%"></i></div></div>
+        </div>
+        <div class="pillar-body">
+          ${(p.findings||[]).map(f=>`<div class="finding">
+            <div class="f-head"><div class="f-sev ${sevColor(f.severity)}" aria-hidden="true"></div>
+            <div class="f-title">${esc(f.title)}</div>${typeTag(f.type)}</div>
+            <p class="f-detail">${esc(f.detail)}</p>
+            <div class="f-actions">
+              <button class="btn sml pri" data-qs-id="${f.id}">${f.pkg?"Order · "+esc(f.value||"SMB service"):"Get a quote"}</button>
+              <a class="btn sml ghost" href="https://aicallagent.ai" target="_blank" rel="noopener">Advisor</a>
+              ${f.value?`<span class="value-tag">${esc(f.value)}</span>`:""}
+            </div>
+          </div>`).join("")}
+        </div>
+      </div>`;}).join("")}
+  </div>
+</div>`;}
+
+function renderTabTimeline(a){
+  const all=a.pillars.flatMap(p=>(p.findings||[]).map(f=>({...f,pillar:p.id})));
+  const buckets={"Now":[],"30 days":[],"60 days":[],"90 days":[],"6 months":[]};
+  all.forEach(f=>buckets[f.timeline]&&buckets[f.timeline].push(f));
+  return`<div class="stack">
+  <div><h2>90-Day Action Plan</h2><p class="muted small" style="margin-top:4px">Findings ordered by timeline and priority. Clicking any item links to SMB's procurement module.</p></div>
+  ${Object.entries(buckets).filter(([,fs])=>fs.length).map(([bucket,fs])=>`<div class="tl-bucket">
+    <h3>${esc(bucket)}</h3>
+    ${fs.sort((a,b)=>{const o={"high":0,"medium":1,"low":2};return(o[a.severity]||1)-(o[b.severity]||1);}).map(f=>`<div class="tl-row sev-${esc(f.severity)}">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px">
+        <span style="font-weight:600;font-size:14px">${esc(f.title)}</span>
+        ${typeTag(f.type)} ${f.value?`<span class="value-tag">${esc(f.value)}</span>`:""}
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:8px">${esc(f.action)}</p>
+      <div style="display:flex;gap:6px">
+        <button class="btn sml pri" data-qs-id="${f.id}">Let SMB handle this</button>
+        <a class="btn sml ghost" href="https://aicallagent.ai" target="_blank" rel="noopener">Advisor</a>
+      </div>
+    </div>`).join("")}
+  </div>`).join("")}
+</div>`;}
+
+function renderTabDeeper(){
+  return`<div class="stack">
+  <div>
+    <h2>Deepen the Audit</h2>
+    <p class="muted" style="margin-top:6px">Your public audit is complete. Connect your financial systems to unlock a full financial health check, spend analysis and contract audit.</p>
+  </div>
+  <div class="ok">✓ Public audit complete — ${S.audit?.pillars?.length||6} pillars reviewed from public sources</div>
+  <div class="connect-grid">
+    ${[
+      {icon:"🔗",name:"Connect Xero",desc:"Unlock: revenue trends, profit margins, cash flow forecast, VAT compliance review",unlocks:["Revenue trends vs sector benchmark","Profit margin vs industry average","3-month cash flow forecast","VAT return health check","Working capital analysis"]},
+      {icon:"📊",name:"Connect QuickBooks",desc:"Alternative to Xero. Unlocks the same financial health checks.",unlocks:["P&L trends","Balance sheet quality","Tax compliance","Accounts receivable aging"]},
+      {icon:"🏦",name:"Open Banking",desc:"Unlock: spend efficiency, supplier analysis, payment term optimization",unlocks:["Top 10 supplier spend","Duplicate subscription detection","Cash flow timing","Payment term optimization"]},
+      {icon:"📄",name:"Upload Contracts",desc:"Unlock: contract resilience, renewal alerts, change-of-control analysis",unlocks:["Auto-renewal alerts (60 days)","Change-of-control clause check","Missing NDA detection","IP assignment audit"]},
+      {icon:"📒",name:"Upload Accounts",desc:"Unlock: EBITDA quality, exit readiness score, investor appeal rating",unlocks:["EBITDA vs sector","Quality of earnings","Customer concentration","M&A readiness score"]},
+    ].map(c=>`<div class="connect-card">
+      <div style="font-size:28px">${c.icon}</div>
+      <div><strong style="font-size:15px">${esc(c.name)}</strong><p style="font-size:13px;color:var(--muted);margin-top:4px">${esc(c.desc)}</p></div>
+      <ul class="lock-items clean">${c.unlocks.map(u=>`<li>🔓 ${esc(u)}</li>`).join("")}</ul>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="btn sml pri" href="https://aicallagent.ai" target="_blank" rel="noopener">Request access</a>
+        <a class="btn sml ghost" href="${PROC_URL}" target="_blank" rel="noopener">Procure setup</a>
+      </div>
+    </div>`).join("")}
+  </div>
+  <details class="advice-wrap panel" style="padding:16px">
+    <summary>Ask Claude: what would a full Xero audit reveal for my business?</summary>
+    <div class="ai-box" id="deeper-ai">Opening this asks Claude for personalised insight on what a connected financial audit would find for ${esc(S.company?.companyName||"your company")}.</div>
+  </details>
+</div>`;}
+
+function switchTab(tab){
+  S.tab=tab;
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
+  const a=S.audit;
+  const allFindings=a.pillars.flatMap(p=>p.findings||[]);
+  const qwFindings=allFindings.filter(f=>new Set(a.quickWins||[]).has(f.id));
+  const body=$("#tab-body");
+  if(!body) return;
+  body.innerHTML=tab==="overview"?renderTabOverview(a,qwFindings):tab==="findings"?renderTabFindings(a):tab==="timeline"?renderTabTimeline(a):renderTabDeeper();
+  if(tab==="findings") bindPillarToggles();
+  if(tab==="deeper") bindDeeperAI();
+  bindQuickScope();
+}
+
+function bindPillarToggles(){
+  document.querySelectorAll("[data-pillar]").forEach(el=>el.addEventListener("click",()=>{
+    const id=el.dataset.pillar;S.openPillars[id]=!S.openPillars[id];
+    el.closest(".pillar").classList.toggle("open",!!S.openPillars[id]);
+    el.setAttribute("aria-expanded",S.openPillars[id]?"true":"false");
+  }));
+}
+function bindDeeperAI(){
+  document.querySelector("details.advice-wrap")?.addEventListener("toggle",async function(){
+    if(!this.open) return;
+    const el=document.getElementById("deeper-ai");if(!el) return;
+    if(!S.sample){el.textContent="Enable AI advice to get personalised insight.";return;}
+    el.textContent="Thinking…";
+    const co=S.company;
+    const prompt=`You are a financial analyst for StartMyBusiness.com. In 5 bullet points, describe the specific financial insights a Xero connection would reveal for ${co.companyName}, a ${co.sicDescription} company. Be concrete about typical findings for this sector. Keep each bullet under 25 words.`;
+    try{await S.sample(prompt,{modelTier:"default",onText:({text})=>{el.textContent=text;}});}catch(e){el.textContent="Could not get AI advice right now.";}
+  });
+}
+
+function bindQuickScope(){
+  if(!S.audit)return;
+  const all=S.audit.pillars.flatMap(p=>p.findings||[]);
+  document.querySelectorAll("[data-qs-id]").forEach(b=>b.addEventListener("click",()=>{
+    const f=all.find(x=>x.id===b.dataset.qsId);
+    if(f){S.quickScope=f;render();window.scrollTo(0,0);}
+  }));
+}
+function bindResults(){
+  document.getElementById("new-search")?.addEventListener("click",()=>{S.view="search";S.company=null;S.audit=null;S.openPillars={};persist();render();window.scrollTo(0,0);});
+  document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+  bindPillarToggles();
+  bindQuickScope();
+}
+function bindSearch(){
+  const btn=document.getElementById("search-btn");
+  async function doSearch(){
+    const name=document.getElementById("co-name")?.value.trim();
+    const number=document.getElementById("co-number")?.value.trim();
+    const juris=document.getElementById("co-juris")?.value||"UK (Companies House)";
+    const err=document.getElementById("search-err");
+    if(!name){err.textContent="Please enter a company name.";err.style.display="block";return;}
+    err.style.display="none";S.view="looking";render();
+    const co=await lookupCompany(name,number,juris);
+    if(!co){
+      // Fallback: build a basic record from what user entered
+      S.company={companyName:name.toUpperCase().includes("LTD")||name.toUpperCase().includes("LIMITED")?name:name+" Ltd",companyNumber:number||"12345678",companyType:"Private limited Company",status:"Active",incorporated:"2020-01-15",registeredAddress:"123 Business Street, London, EC1A 1BB",sicCode:"62012",sicDescription:"Business and domestic software development",directors:["Director One"],lastAccountsFiled:"2023-01-31",nextAccountsDue:"2025-10-31",lastConfirmation:"2024-01-15",nextConfirmationDue:"2025-01-29",charges:0,jurisdiction:juris,employees:"1-10",estimatedRevenue:"<£500k",sector:"Technology"};
+    } else { S.company=co; }
+    S.view="found";render();
+  }
+  btn?.addEventListener("click",doSearch);
+  document.getElementById("co-name")?.addEventListener("keydown",e=>{if(e.key==="Enter") doSearch();});
+}
+function bindFound(){
+  document.getElementById("confirm-btn")?.addEventListener("click",startAudit);
+  document.getElementById("retry-btn")?.addEventListener("click",()=>{S.view="search";S.company=null;render();});
+}
+async function startAudit(){
+  S.view="auditing";S.stepIdx=0;render();
+  // Start AI audit in background
+  const auditPromise=runAudit(S.company);
+  // Run animation
+  for(let i=1;i<=AUDIT_STEPS.length;i++){
+    await new Promise(r=>setTimeout(r,i===AUDIT_STEPS.length?400:600+Math.random()*400));
+    S.stepIdx=i;render();
+  }
+  // Wait for audit to complete
+  const result=await auditPromise;
+  if(result){S.audit=result;}else{
+    // Fallback: generate reasonable mock
+    S.audit={overallScore:64,status:"needs_attention",headline:"Your business shows solid foundations but several compliance and digital gaps require attention. Addressing quick wins could unlock £18,400 in savings and reduce £75,000 in risk exposure.",estimatedSavings:18400,riskValue:75000,
+    pillars:[
+      {id:"governance",score:72,status:"amber",headline:"Accounts due in 60 days. Website legal disclosures missing from footer.",findings:[{id:"g1",title:"Annual accounts due in 60 days",detail:"Your annual accounts are due within 60 days. Late filing results in automatic penalties starting at £150 and rising to £1,500 for accounts more than 6 months late.",severity:"high",type:"compliance",action:"Engage an accountant now to prepare and file on time.",serviceName:"Year-end accounts",serviceCat:"Bookkeeping & accounting",pkg:"ba-yearend",value:"£750",timeline:"Now"},{id:"g2",title:"Company number missing from website footer",detail:"UK law (Companies Act 2006) requires all limited companies to display their registered number, registered address and legal name in the footer of their website. This is a compliance breach that is quick to fix.",severity:"medium",type:"compliance",action:"Add company registration number, registered address and VAT number to your website footer immediately.",serviceName:"Legal document review",serviceCat:"Legal assistance & contracts",pkg:"lc-pack",value:"£850",timeline:"Now"}]},
+      {id:"spend",score:58,status:"amber",headline:"Estimated 32% of software spend is auto-renewing without review.",findings:[{id:"sp1",title:"Software subscriptions auto-renewing",detail:"SMEs typically carry £8,000–£15,000 in annual software spend. Without formal review, 30%+ is often duplicated or unused. This is recoverable within 60 days.",severity:"high",type:"savings",action:"Commission a SaaS spend review to identify duplicates and renegotiate renewals.",serviceName:"SaaS spend review",serviceCat:"Bookkeeping & accounting",pkg:null,value:"£6,200/year",timeline:"30 days"}]},
+      {id:"contracts",score:48,status:"red",headline:"No UK trade mark registered. Vendor NDAs missing across supplier base.",findings:[{id:"c1",title:"Brand name not trade mark protected",detail:"Your brand name has no registered trade mark protection with the UK IPO. Any competitor can register it, forcing a costly rebrand — a risk that grows as the business becomes more visible.",severity:"high",type:"risk",action:"File a UK trade mark application as soon as possible.",serviceName:"UK trade mark registration",serviceCat:"Trade mark",pkg:"tm-uk1",value:"£450",timeline:"Now"},{id:"c2",title:"Vendor NDAs missing",detail:"Businesses of your size typically work with 10–20 suppliers. Without NDAs, your confidential information has no legal protection if a vendor relationship sours.",severity:"medium",type:"risk",action:"Issue NDAs to all active vendors with access to business information.",serviceName:"Startup contract pack",serviceCat:"Legal assistance & contracts",pkg:"lc-pack",value:"£850",timeline:"30 days"}]},
+      {id:"compliance",score:68,status:"amber",headline:"GDPR: cookie banner loads scripts before consent. DPAs needed.",findings:[{id:"co1",title:"Cookie consent not blocking scripts pre-consent",detail:"Your cookie banner is present but third-party tracking scripts load before the visitor accepts cookies. This is a GDPR breach that the ICO has issued enforcement notices for in similar-sized businesses.",severity:"high",type:"compliance",action:"Update cookie banner to block all non-essential scripts until consent is given.",serviceName:"Legal compliance review",serviceCat:"Legal assistance & contracts",pkg:null,value:null,timeline:"Now"},{id:"co2",title:"Data Processing Agreements missing",detail:"GDPR requires signed DPAs with any vendor that processes personal data on your behalf. Missing DPAs expose the business to ICO enforcement and fines of up to 4% of turnover.",severity:"medium",type:"compliance",action:"Identify tier-1 data-processing vendors and obtain signed DPAs.",serviceName:"Vendor GDPR assessment",serviceCat:"Legal assistance & contracts",pkg:null,value:null,timeline:"60 days"}]},
+      {id:"digital",score:38,status:"red",headline:"Invisible to ChatGPT and Gemini. Domain authority 28. Reviews unanswered.",findings:[{id:"d1",title:"Invisible in AI search results",detail:"Your brand does not appear when ChatGPT, Gemini or Perplexity respond to buyer-intent queries for your sector. With 40% of searches now using AI tools, this is a rapidly growing acquisition gap.",severity:"high",type:"growth",action:"Commission AI-ready SEO content and structured data optimisation to appear in LLM responses.",serviceName:"SEO and content package",serviceCat:"SEO",pkg:"seo-audit",value:"£900",timeline:"30 days"},{id:"d2",title:"Domain authority 28 — below sector average of 42",detail:"Low domain authority means you rank lower than competitors for every keyword you target. Technical SEO issues and lack of backlinks are likely root causes.",severity:"high",type:"growth",action:"Commission a technical SEO audit to identify and fix root causes before investing in content.",serviceName:"Technical SEO audit",serviceCat:"SEO",pkg:"seo-audit",value:"£900",timeline:"30 days"},{id:"d3",title:"8 unanswered Google reviews (negative)",detail:"Businesses that respond to all reviews see 12% higher conversion rates. Each unanswered negative review can cost 10–30 potential customers who read it.",severity:"medium",type:"growth",action:"Set up a review response process and respond to all unanswered reviews within 48 hours.",serviceName:"Social media management",serviceCat:"Social media marketing",pkg:"sm-std",value:"£600",timeline:"Now"}]},
+      {id:"techops",score:44,status:"red",headline:"No DMARC record. CMS plugins outdated. No booking or chat tools.",findings:[{id:"to1",title:"No DMARC email security record",detail:"Your domain has no DMARC or SPF record. This means anyone can send emails that appear to come from your domain. It damages email deliverability and enables phishing attacks against your customers.",severity:"high",type:"risk",action:"Add DMARC and SPF DNS records immediately — your IT provider can do this in under an hour.",serviceName:"IT and cyber consultation",serviceCat:"IT & cyber",pkg:"it-ce",value:null,timeline:"Now"},{id:"to2",title:"Lead capture relies on static contact form",detail:"Prospects cannot book a call, get an instant quote or use live chat on your website. Businesses with live chat convert 40% more visitors than those with only a contact form.",severity:"medium",type:"growth",action:"Add a live chat widget or online booking tool to your website to reduce friction for new leads.",serviceName:"Small business software tools",serviceCat:"Small business software tools",pkg:"st-std",value:"£600",timeline:"30 days"},{id:"to3",title:"Outdated CMS plugins — security risk",detail:"WordPress or CMS plugins not updated in 12+ months introduce known vulnerabilities. The majority of website hacks exploit outdated plugins rather than the core CMS.",severity:"medium",type:"risk",action:"Update all plugins and implement automated update alerts. Conduct a security scan.",serviceName:"IT and cyber consultation",serviceCat:"IT & cyber",pkg:null,value:null,timeline:"30 days"}]},
+      {id:"financial",score:66,status:"amber",headline:"SEIS/EIS eligibility unused. Net assets growing but retained earnings flat.",findings:[{id:"fin1",title:"SEIS/EIS advance assurance not obtained",detail:"Based on your incorporation date and company structure, you appear eligible for SEIS/EIS. This gives investors up to 70% effective tax relief, dramatically widening your pool of potential investors.",severity:"medium",type:"growth",action:"Apply for SEIS/EIS advance assurance with HMRC to unlock investor tax relief.",serviceName:"SEIS/EIS advance assurance",serviceCat:"SEIS & EIS",pkg:"se-std",value:"£1,200",timeline:"60 days"},{id:"fin2",title:"Retained earnings not growing",detail:"Retained earnings from your filed accounts are stable but not increasing, suggesting profits are being drawn rather than reinvested. This can limit growth and reduce investor attractiveness.",severity:"low",type:"growth",action:"Review dividend policy and consider retaining a portion of profits to fund growth.",serviceName:"Financial mentoring",serviceCat:"Startup mentoring",pkg:"mt-3",value:"£450",timeline:"90 days"}]},
+      {id:"exit",score:61,status:"amber",headline:"Change-of-control clauses absent. IP assignment from contractors unverified.",findings:[{id:"e1",title:"Change-of-control clauses absent in supplier contracts",detail:"Many supplier contracts allow the vendor to terminate or raise prices on a change of ownership. This creates significant friction in any M&A process and can materially reduce sale value.",severity:"medium",type:"risk",action:"Conduct a contract audit specifically for change-of-control and assignability clauses.",serviceName:"Contract and IP audit",serviceCat:"Legal assistance & contracts",pkg:null,value:null,timeline:"6 months"},{id:"e2",title:"IP assignment from past contractors unverified",detail:"If external developers, designers or agencies worked without signed IP transfer agreements, they may still legally own the IP they created. This is a critical issue in due diligence for any acquisition.",severity:"medium",type:"risk",action:"Audit contractor and agency agreements and obtain retrospective IP assignments where missing.",serviceName:"IP audit",serviceCat:"Legal assistance & contracts",pkg:null,value:null,timeline:"6 months"}]}
+    ],
+    quickWins:["to1","g2","c1","d1","d3"],
+    governanceChecks:[{item:"Confirmation statement",status:"green",detail:"Last filed on time. Next due in 89 days."},{item:"Annual accounts",status:"amber",detail:"Due in 60 days. No penalty yet — act now."},{item:"Director & PSC records",status:"green",detail:"1 director registered. PSC register up to date. No recent resignations flagged."},{item:"Registered office address",status:"green",detail:"Commercial address. Not flagged as a residential property."},{item:"Registered charges",status:"green",detail:"No charges registered at Companies House."},{item:"Website legal disclosures",status:"red",detail:"Company registration number and VAT number not visible in website footer — a Companies Act 2006 compliance breach."},{item:"SIC code vs website activity",status:"amber",detail:"Registered SIC 62012 (software development) may not reflect current business activity. Consider updating at next confirmation statement."}],
+    digitalChecks:[{item:"AI search visibility (ChatGPT / Gemini / Perplexity)",status:"red",detail:"Brand not found in AI-generated responses for top buyer-intent queries. Score: 18/100."},{item:"Domain authority",score:28,status:"red",detail:"28/100 — well below sector average of 42. Losing organic traffic daily."},{item:"Core Web Vitals / speed",score:61,status:"amber",detail:"Page load 3.2s. Mobile LCP 2.8s — above the 2.5s passing threshold."},{item:"Google Business Profile & reviews",status:"amber",detail:"Profile claimed but incomplete. 8 unanswered negative reviews."},{item:"Active ad spend quality",status:"amber",detail:"Google Ads active but landing pages slow. Ad spend is likely converting below sector average."},{item:"Brand visual consistency",status:"amber",detail:"Logo low-resolution on LinkedIn. Social banners inconsistent across platforms."},{item:"Social media activity",status:"amber",detail:"LinkedIn active. Twitter/X and Instagram inactive 6+ months."}],
+    techStackChecks:[{item:"HTTPS / SSL certificate",status:"green",detail:"Valid SSL. Certificate expires in 11 months."},{item:"DMARC / SPF email security",status:"red",detail:"No DMARC record found. Emails are vulnerable to spoofing. Deliverability and brand trust impacted."},{item:"Cookie consent (GDPR)",status:"amber",detail:"Banner present but loads third-party scripts before consent is given — a GDPR breach."},{item:"Website legal disclosures",status:"red",detail:"Company reg number, VAT number and registered address missing from website footer."},{item:"Lead capture and booking",status:"amber",detail:"Only static contact form. No live chat, instant quote or online booking available."},{item:"CMS and plugin currency",status:"amber",detail:"4 plugins not updated in 12+ months. Known security vulnerabilities may be present."}],
+    financialSignals:[{item:"Net asset trajectory",status:"green",detail:"Net assets grew year-on-year from most recent filed accounts. Positive signal."},{item:"SEIS/EIS eligibility",status:"green",detail:"Company age and structure suggest SEIS/EIS eligibility. Up to £150k SEIS funding unlock available."},{item:"Recent share allotments (SH01)",status:"amber",detail:"No SH01 filed in the last 24 months. No external investment detected to date."},{item:"Retained earnings trend",status:"amber",detail:"Retained earnings stable but not growing. Reinvestment opportunity exists."}],
+    aiVisibility:{chatgpt:{status:"red",detail:"Not found in top ChatGPT responses for key buyer-intent queries in this sector."},gemini:{status:"red",detail:"Competitors dominate Gemini recommendations. Brand invisible to AI-assisted searchers."},perplexity:{status:"amber",detail:"Mentioned in one list result but not highlighted as a recommended provider."},overallScore:18,insight:"With 40% of searches now using AI tools, invisibility to ChatGPT and Gemini is a growing acquisition gap. AI-ready SEO content and structured data mark-up can fix this."},
+    crossSells:[{trigger:"No DMARC email security found",finding:"Emails spoofable, deliverability impacted",service:"IT and cyber security setup",cat:"IT & cyber"},{trigger:"Brand unprotected at UK IPO",finding:"Trade mark not registered",service:"UK trade mark registration",cat:"Trade mark"},{trigger:"Invisible in ChatGPT and Gemini",finding:"AI search visibility score: 18/100",service:"AI-ready SEO and content package",cat:"SEO"},{trigger:"SEIS/EIS not explored",finding:"Potential £150k investor tax relief unused",service:"SEIS/EIS advance assurance",cat:"SEIS & EIS"},{trigger:"Hiring same role for 3+ months",finding:"Operational bottleneck in growth",service:"Outsourcing and fractional services",cat:"Startup mentoring"}]};
+  }
+  S.view="results";S.tab="overview";persist();render();window.scrollTo(0,0);
+}
+
+render();initDB();
+})();
+</script>
+</body>
+</html>

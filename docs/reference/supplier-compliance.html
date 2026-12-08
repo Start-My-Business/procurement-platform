@@ -1,0 +1,1030 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SMB Supplier Compliance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650&family=Figtree:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#F3F5F7;--sur:#fff;--ink:#15202B;--muted:#4E5B67;--line:#DCE1E6;--soft:#ECEFF2;
+  --acc:#0E6B57;--acc-i:#fff;--acc-s:#E2F1EB;
+  --warn:#9A4A08;--warn-s:#FBEEDF;--bad:#B42318;--bad-s:#FDECEA;
+  --focus:#1D5FD1;--focus-s:#EEF2FD;
+  color-scheme:light;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#0F1418;--sur:#172027;--ink:#E7EDF1;--muted:#A3B0BB;--line:#2B3741;--soft:#212C34;
+  --acc:#4CC3A0;--acc-i:#06261E;--acc-s:#143A31;--warn:#F0A35A;--warn-s:#3A2A17;--bad:#F38B80;--bad-s:#3B1E1B;
+  --focus:#7AA7F5;--focus-s:#1D2F5A;color-scheme:dark;
+}}
+html{scroll-padding-top:60px}*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Figtree,"Segoe UI",system-ui,sans-serif;font-size:15px;line-height:1.5}
+h1,h2,h3,h4{font-family:"Bricolage Grotesque",Figtree,sans-serif;font-weight:650;letter-spacing:-.01em;margin:0}
+p{margin:0}a{color:var(--acc)}
+button,input,select,textarea,label{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--sur);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:31;background:var(--sur)}
+.top-in{max-width:1240px;margin:0 auto;padding:10px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+.brand{font-family:"Bricolage Grotesque",Figtree,sans-serif;font-weight:650;font-size:18px;white-space:nowrap}
+.brand span{color:var(--acc)}
+.top-r{display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:1 1 auto;justify-content:flex-end}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 72px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.spread{justify-content:space-between}
+.muted{color:var(--muted)}.small{font-size:13px}
+.panel{background:var(--sur);border:1px solid var(--line);border-radius:14px;padding:20px}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--sur);color:var(--ink);cursor:pointer;font-weight:500;text-decoration:none;font-size:14px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-i)}.btn.pri:hover{filter:brightness(1.06)}
+.btn.sml{padding:8px 12px;min-height:36px;font-size:13px}.btn.ghost{border-color:transparent;background:transparent;color:var(--acc)}
+.btn.warn-btn{background:var(--warn-s);border-color:var(--warn);color:var(--warn)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+/* badges / pills */
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill-green{background:var(--acc-s);color:var(--acc)}.pill-amber{background:var(--warn-s);color:var(--warn)}
+.pill-red{background:var(--bad-s);color:var(--bad)}.pill-grey{background:var(--soft);color:var(--muted)}
+.pill-blue{background:var(--focus-s);color:var(--focus)}
+.tier-critical{background:#FEE2E2;color:#991B1B;font-size:11px;padding:2px 8px;border-radius:999px;font-weight:700}
+.tier-high{background:var(--warn-s);color:var(--warn);font-size:11px;padding:2px 8px;border-radius:999px;font-weight:700}
+.tier-standard{background:var(--soft);color:var(--muted);font-size:11px;padding:2px 8px;border-radius:999px;font-weight:700}
+/* score ring (css-only) */
+.ring{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:"Bricolage Grotesque",Figtree,sans-serif;font-size:20px;font-weight:650;border:3px solid var(--line);flex-shrink:0}
+.ring-green{border-color:var(--acc);color:var(--acc)}.ring-amber{border-color:var(--warn);color:var(--warn)}.ring-red{border-color:var(--bad);color:var(--bad)}
+/* compliance bar */
+.cbar{height:8px;border-radius:4px;background:var(--soft)}
+.cbar i{display:block;height:8px;border-radius:4px;transition:width .3s}
+/* stat band */
+.stat-band{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;background:var(--ink);color:#F9FAFB;border-radius:16px;padding:24px}
+.stat{display:flex;flex-direction:column;gap:4px}
+.stat .n{font-family:"Bricolage Grotesque",Figtree,sans-serif;font-size:40px;font-weight:650;line-height:1;letter-spacing:-.02em}
+.stat .l{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;opacity:.65}
+.stat .n.red{color:#F87171}.stat .n.amber{color:#FCD34D}.stat .n.green{color:#4ADE80}
+/* table */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--sur)}
+table{width:100%;border-collapse:collapse;min-width:900px;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px 14px;border-bottom:1px solid var(--soft);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.row-warn td{background:color-mix(in srgb,var(--warn-s) 50%,transparent)}
+tr.row-bad td{background:color-mix(in srgb,var(--bad-s) 40%,transparent)}
+.lbtn{border:0;background:none;color:var(--acc);font-weight:600;font-size:14px;cursor:pointer;min-height:44px;text-align:left;padding:8px 0}
+/* tabs */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:12px 16px;border:0;background:transparent;cursor:pointer;font-weight:500;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap;min-height:44px}
+.tab.on{color:var(--acc);border-bottom-color:var(--acc)}
+/* doc-row */
+.doc-row{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;padding:14px 0;border-top:1px solid var(--soft)}
+.doc-row:first-child{border-top:0}
+.doc-status-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.dot-green{background:var(--acc)}.dot-amber{background:var(--warn)}.dot-red{background:var(--bad)}.dot-grey{background:var(--muted)}
+.doc-info{flex:1 1 280px;min-width:0}
+.doc-name{font-weight:600;font-size:14px}
+.doc-meta{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4}
+.doc-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+/* upload zone */
+.upload-zone{border:2px dashed var(--line);border-radius:12px;padding:24px;text-align:center;cursor:pointer;transition:all .15s}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--acc);background:var(--acc-s)}
+.upload-zone input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* expiry flags */
+.exp-30{color:var(--bad);font-weight:600}.exp-60{color:var(--warn);font-weight:600}.exp-90{color:#D97706}.exp-ok{color:var(--acc)}
+/* audit log */
+.log-item{font-size:13px;padding:8px 0;border-top:1px solid var(--soft);display:flex;gap:12px;align-items:flex-start}
+.log-item:first-child{border-top:0}
+.log-time{color:var(--muted);white-space:nowrap;flex-shrink:0;min-width:100px}
+/* form */
+.f-label{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
+.f-inp{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--sur);min-height:44px;font-size:15px}
+.f-inp:focus{border-color:var(--acc);outline:0}
+.f-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+/* confirm checkbox */
+.conf-row{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1.5px solid var(--line);border-radius:10px;background:var(--sur);cursor:pointer;transition:all .15s}
+.conf-row.checked{border-color:var(--acc);background:var(--acc-s)}
+.conf-row input{width:20px;height:20px;accent-color:var(--acc);flex-shrink:0;margin-top:1px;cursor:pointer}
+.conf-row .conf-label{font-size:14px;line-height:1.5}
+.sep{height:1px;background:var(--line);margin:4px 0}
+.ok{background:var(--acc-s);color:var(--acc);border-radius:10px;padding:12px 14px;font-size:14px}
+.warn-box{background:var(--warn-s);color:var(--warn);border-radius:10px;padding:12px 14px;font-size:14px}
+.empty{text-align:center;padding:48px 20px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--sur);padding:12px 18px;border-radius:10px;font-size:14px;z-index:60;max-width:92vw;white-space:nowrap;animation:pop .18s ease-out}
+@keyframes pop{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ul.clean{margin:0;padding-left:18px}ul.clean li{margin:3px 0}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">startmybusiness<span>.com</span></div>
+    <span class="small muted" id="mode-label" style="border-left:1px solid var(--line);padding-left:16px">Supplier Compliance</span>
+    <div class="top-r" id="top-r"></div>
+  </div>
+</header>
+<main id="app"><div class="empty muted">Loading…</div></main>
+<div id="toast" role="status" style="display:none"></div>
+
+<script>
+(async()=>{
+"use strict";
+/* ─── helpers ─── */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const gbp=n=>n==null?"—":"£"+Math.round(n).toLocaleString("en-GB");
+const today=()=>new Date().toISOString().slice(0,10);
+const daysTo=iso=>iso?Math.round((Date.parse(iso)-Date.now())/864e5):null;
+const fdate=iso=>{if(!iso)return"—";const d=new Date(iso);return d.getDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]+" "+d.getFullYear();};
+function toast(msg,ms=3200){const t=$("#toast");t.textContent=msg;t.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(()=>{t.style.display="none"},ms);}
+
+/* ─── compliance rules by category ─── */
+const CAT_REQ={
+  "Legal assistance & contracts":{tier:"critical",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:2000000},{id:"pl",label:"Public Liability",required:true,minCover:1000000}],regs:[{id:"sra",label:"Solicitors Regulation Authority (SRA) number",required:true}]},
+  "Trade mark":{tier:"critical",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:2000000}],regs:[{id:"ipr",label:"IPReg / CIPA / CITMA registration number",required:true}]},
+  "Bookkeeping & accounting":{tier:"critical",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:1000000},{id:"pl",label:"Public Liability",required:false,minCover:1000000}],regs:[{id:"icaew",label:"ICAEW / ACCA / CIMA membership number",required:true}]},
+  "SEIS & EIS":{tier:"critical",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:2000000}],regs:[{id:"fca",label:"FCA Authorisation reference number",required:true}]},
+  "Startup funding":{tier:"critical",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:2000000}],regs:[{id:"fca",label:"FCA Authorisation (if applicable)",required:false}]},
+  "IT & cyber":{tier:"critical",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:2000000},{id:"pl",label:"Public Liability",required:true,minCover:1000000},{id:"cyber",label:"Cyber Liability Insurance",required:true,minCover:1000000}],regs:[{id:"ce",label:"Cyber Essentials certification number",required:true}]},
+  "HR & payroll":{tier:"high",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:1000000},{id:"pl",label:"Public Liability",required:true,minCover:1000000},{id:"el",label:"Employers' Liability (if employees)",required:false,minCover:5000000}],regs:[{id:"cipp",label:"CIPP membership (payroll) — optional",required:false}]},
+  "Company formation":{tier:"critical",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:2000000}],regs:[{id:"ch_agent",label:"Companies House Formation Agent number",required:true}]},
+  "Business banking setup":{tier:"high",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:1000000}],regs:[]},
+  "Office presence":{tier:"standard",ins:[{id:"pl",label:"Public Liability",required:true,minCover:5000000}],regs:[]},
+  "Website design & creation":{tier:"standard",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:500000},{id:"pl",label:"Public Liability",required:true,minCover:1000000}],regs:[]},
+  "SEO":{tier:"standard",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:500000}],regs:[]},
+  "Social media marketing":{tier:"standard",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:500000}],regs:[]},
+  "Content writing":{tier:"standard",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:250000}],regs:[]},
+  "Logo design":{tier:"standard",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:250000}],regs:[]},
+  "Business plans":{tier:"standard",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:500000}],regs:[]},
+  "Pitch deck":{tier:"standard",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:250000}],regs:[]},
+  "Startup mentoring":{tier:"standard",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:500000}],regs:[]},
+  "MVP development":{tier:"high",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:2000000},{id:"pl",label:"Public Liability",required:true,minCover:1000000}],regs:[]},
+  "Small business software tools":{tier:"standard",ins:[{id:"pi",label:"Professional Indemnity",required:true,minCover:500000}],regs:[]},
+};
+
+const UNIVERSAL_DOCS=[
+  {id:"gdpr_policy",label:"GDPR / Data Protection Policy",type:"policy",required:true,desc:"Current written GDPR policy document (PDF)"},
+  {id:"ico_reg",label:"ICO Registration number",type:"reg_number",required:true,desc:"UK Information Commissioner's Office registration"},
+  {id:"smb_code",label:"SMB Supplier Code of Conduct",type:"confirmation",required:true,desc:"Confirm acceptance of SMB's supplier code and data-sharing terms"},
+  {id:"modern_slavery",label:"Modern Slavery Statement",type:"policy",required:false,desc:"Required if annual turnover exceeds £36m; best practice for all"},
+];
+
+const TIER_COLOR={critical:"#991B1B",high:"var(--warn)",standard:"var(--muted)"};
+
+/* ─── scoring ─── */
+function calcScore(sup){
+  if(!sup) return 0;
+  const docs=sup.docs||{};
+  const reqs=getRequirements(sup.categories||[]);
+  let earned=0,max=0;
+  const addCheck=(d,pts)=>{
+    max+=pts;
+    if(!d||d.status==="missing"||!d.status)return;
+    if(d.status==="confirmed"||d.status==="verified")earned+=pts;
+    else if(d.status==="pending")earned+=Math.round(pts*0.5);
+    else if(d.status==="expiring")earned+=Math.round(pts*0.7);
+    else if(d.status==="expired")earned+=0;
+  };
+  reqs.ins.filter(r=>r.required).forEach(r=>addCheck(docs[r.id],25));
+  reqs.ins.filter(r=>!r.required).forEach(r=>addCheck(docs[r.id],10));
+  reqs.regs.filter(r=>r.required).forEach(r=>addCheck(docs[r.id],20));
+  UNIVERSAL_DOCS.filter(r=>r.required).forEach(r=>addCheck(docs[r.id],15));
+  if(!max) return 100;
+  return Math.round(earned/max*100);
+}
+function getRequirements(categories){
+  const ins=[],regsMap={};
+  (Array.isArray(categories)?categories:Object.keys(CAT_REQ)).forEach(cat=>{
+    const r=CAT_REQ[cat];
+    if(!r)return;
+    r.ins.forEach(i=>{if(!ins.find(x=>x.id===i.id))ins.push(i);});
+    r.regs.forEach(r2=>{if(!regsMap[r2.id])regsMap[r2.id]=r2;});
+  });
+  return{ins,regs:Object.values(regsMap)};
+}
+function scoreClass(n){return n>=90?"ring-green":n>=70?"ring-amber":"ring-red";}
+function statusOf(doc){
+  if(!doc||!doc.status||doc.status==="missing")return"missing";
+  if(doc.status==="confirmed"||doc.status==="verified")return"valid";
+  if(doc.status==="expired")return"expired";
+  if(doc.status==="expiring")return"expiring";
+  if(doc.status==="pending")return"pending";
+  return"missing";
+}
+function expiryBadge(expiry){
+  if(!expiry)return"";
+  const d=daysTo(expiry);
+  if(d<0) return`<span class="pill pill-red">Expired ${fdate(expiry)}</span>`;
+  if(d<=30) return`<span class="pill pill-red">Expires ${fdate(expiry)} (${d}d)</span>`;
+  if(d<=60) return`<span class="pill pill-amber">Expires ${fdate(expiry)} (${d}d)</span>`;
+  if(d<=90) return`<span class="pill pill-amber" style="opacity:.8">Expires ${fdate(expiry)}</span>`;
+  return`<span class="pill pill-green">Valid to ${fdate(expiry)}</span>`;
+}
+function overallStatus(sup){
+  const s=calcScore(sup);
+  if(s>=90)return{label:"Compliant",cls:"pill-green"};
+  if(s>=70)return{label:"Minor issues",cls:"pill-amber"};
+  if(s>=50)return{label:"Action required",cls:"pill-amber"};
+  return{label:"Non-compliant",cls:"pill-red"};
+}
+function countExpiring(sups,days){
+  let n=0;
+  sups.forEach(s=>Object.values(s.docs||{}).forEach(d=>{
+    if(d.expiry){const dd=daysTo(d.expiry);if(dd>=0&&dd<=days)n++;}
+  }));
+  return n;
+}
+function countNonCompliant(sups){return sups.filter(s=>calcScore(s)<70).length;}
+function countPendingReview(sups){return sups.filter(s=>Object.values(s.docs||{}).some(d=>d.status==="pending")).length;}
+
+
+const SEED=[
+  {id:"s-legal-a",name:"Legal Supplier A",categories:["Legal assistance & contracts","Trade mark"],contact:{email:"compliance@legalsuppliea.co.uk"},kpis:{quality:4.7,onTime:94,csat:4.6,jobs:38,complaints:0},lastReviewed:"2026-10-15",
+   docs:{pi:{actualCover:2000000,expiry:"2027-01-31",fileName:"PI_Insurance_2026.pdf",status:"verified",uploadedAt:"2026-10-01"},pl:{actualCover:1000000,expiry:"2027-01-31",fileName:"PL_Insurance_2026.pdf",status:"verified",uploadedAt:"2026-10-01"},sra:{status:"verified",value:"SRA 123456"},ipr:{status:"verified",value:"IPReg 78901"},gdpr_policy:{fileName:"GDPR_Policy_v3.pdf",status:"verified",uploadedAt:"2026-10-01"},ico_reg:{status:"verified",value:"ZB123456"},smb_code:{status:"confirmed"},modern_slavery:{fileName:"Modern_Slavery_2026.pdf",status:"verified"}},
+   auditLog:[{at:"2026-10-01T09:00:00Z",actor:"Supplier",action:"Uploaded PI_Insurance_2026.pdf"},{at:"2026-10-15T14:00:00Z",actor:"SMB Staff",action:"Verified all documents — approved for panel"}]},
+  {id:"s-legal-b",name:"Legal Supplier B",categories:["Legal assistance & contracts"],contact:{email:"info@legalsupplierb.co.uk"},kpis:{quality:4.4,onTime:88,csat:4.5,jobs:21,complaints:1},lastReviewed:"2026-09-01",
+   docs:{pi:{actualCover:2000000,expiry:"2026-12-20",fileName:"PI_Cert_LegalB.pdf",status:"expiring",uploadedAt:"2026-09-01"},pl:{actualCover:1000000,expiry:"2027-02-28",fileName:"PL_LegalB.pdf",status:"verified",uploadedAt:"2026-09-01"},sra:{status:"verified",value:"SRA 234567"},gdpr_policy:{fileName:"GDPR_LegalB.pdf",status:"verified",uploadedAt:"2026-09-01"},ico_reg:{status:"verified",value:"ZC234567"},smb_code:{status:"confirmed"}},
+   auditLog:[{at:"2026-09-01T10:00:00Z",actor:"Supplier",action:"Submitted all documents"},{at:"2026-11-05T09:00:00Z",actor:"SMB Staff",action:"⚠ PI Insurance expiring 20 Dec 2026 — renewal reminder sent"}]},
+  {id:"s-legal-c",name:"Legal Supplier C",categories:["Legal assistance & contracts","SEIS & EIS"],contact:{email:"compliance@legalsupplierc.co.uk"},kpis:{quality:4.8,onTime:91,csat:4.8,jobs:12,complaints:0},lastReviewed:"2026-11-01",
+   docs:{pi:{actualCover:2000000,expiry:"2027-05-31",fileName:"PI_LegalC_2026.pdf",status:"verified"},pl:{actualCover:1000000,expiry:"2027-05-31",fileName:"PL_LegalC.pdf",status:"verified"},sra:{status:"verified",value:"SRA 345678"},fca:{status:"pending",value:"FCA 987654"},gdpr_policy:{fileName:"GDPR_C.pdf",status:"verified"},ico_reg:{status:"verified",value:"ZA987654"},smb_code:{status:"confirmed"}},
+   auditLog:[{at:"2026-11-01T08:00:00Z",actor:"Supplier",action:"Submitted all documents"},{at:"2026-11-02T09:00:00Z",actor:"SMB Staff",action:"Verified PI, PL, SRA — FCA number pending verification"}]},
+  {id:"s-acc-a",name:"Accounting Supplier A",categories:["Bookkeeping & accounting","Business banking setup","Small business software tools"],contact:{email:"compliance@accountinga.co.uk"},kpis:{quality:4.6,onTime:96,csat:4.7,jobs:54,complaints:0},lastReviewed:"2026-11-10",
+   docs:{pi:{actualCover:1000000,expiry:"2027-11-30",fileName:"PI_AccA_2026.pdf",status:"verified"},pl:{actualCover:1000000,expiry:"2027-11-30",fileName:"PL_AccA.pdf",status:"verified"},icaew:{status:"verified",value:"ICAEW ACA 112233"},gdpr_policy:{fileName:"DPP_AccA.pdf",status:"verified"},ico_reg:{status:"verified",value:"ZD112233"},smb_code:{status:"confirmed"},modern_slavery:{fileName:"MSS_AccA.pdf",status:"verified"}},
+   auditLog:[{at:"2026-11-05T08:00:00Z",actor:"Supplier",action:"Full document submission"},{at:"2026-11-10T10:00:00Z",actor:"SMB Staff",action:"All documents verified — fully compliant"}]},
+  {id:"s-acc-b",name:"Accounting Supplier B",categories:["Bookkeeping & accounting","SEIS & EIS"],contact:{email:"info@accountingb.co.uk"},kpis:{quality:4.3,onTime:90,csat:4.4,jobs:30,complaints:0},lastReviewed:"2026-08-15",
+   docs:{pi:{actualCover:1000000,expiry:"2026-10-31",fileName:"PI_AccB_2025.pdf",status:"expired"},icaew:{status:"verified",value:"ACCA 445566"},gdpr_policy:{fileName:"GDPR_AccB.pdf",status:"verified"},smb_code:{status:"confirmed"}},
+   auditLog:[{at:"2026-08-01T09:00:00Z",actor:"Supplier",action:"Initial submission"},{at:"2026-11-05T09:00:00Z",actor:"SMB Staff",action:"⚠ PI Insurance expired. Suspended from new job matching until renewal submitted"}]},
+  {id:"s-ins-a",name:"Insurance Broker A",categories:["Insurance"],contact:{email:"compliance@insurancea.co.uk"},kpis:{quality:4.5,onTime:97,csat:4.6,jobs:41,complaints:0},lastReviewed:"2026-10-20",
+   docs:{pi:{actualCover:2000000,expiry:"2027-10-31",fileName:"PI_InsA.pdf",status:"verified"},fca:{status:"verified",value:"FCA 123123"},gdpr_policy:{fileName:"GDPR_InsA.pdf",status:"verified"},ico_reg:{status:"verified",value:"ZE123123"},smb_code:{status:"confirmed"}},
+   auditLog:[{at:"2026-10-15T09:00:00Z",actor:"Supplier",action:"Document submission"},{at:"2026-10-20T10:00:00Z",actor:"SMB Staff",action:"Fully verified — FCA authorisation confirmed on FCA register"}]},
+  {id:"s-ins-b",name:"Insurance Broker B",categories:["Insurance"],contact:{email:"info@insuranceb.co.uk"},kpis:{quality:4.2,onTime:93,csat:4.3,jobs:19,complaints:0},lastReviewed:"2026-07-01",
+   docs:{pi:{actualCover:2000000,expiry:"2026-12-28",fileName:"PI_InsB.pdf",status:"expiring"},fca:{status:"verified",value:"FCA 456456"},gdpr_policy:{fileName:"GDPR_InsB_draft.pdf",status:"pending",uploadedAt:"2026-11-20"},ico_reg:{status:"verified",value:"ZF456456"},smb_code:{status:"confirmed"}},
+   auditLog:[{at:"2026-07-01T10:00:00Z",actor:"Supplier",action:"Initial submission"},{at:"2026-11-20T16:00:00Z",actor:"Supplier",action:"Uploaded GDPR_InsB_draft.pdf — pending review"},{at:"2026-11-20T14:30:00Z",actor:"SMB Staff",action:"⚠ PI expiring 28 Dec 2026. Renewal reminder sent."}]},
+  {id:"s-it-a",name:"IT Supplier A",categories:["IT & cyber","Small business software tools"],contact:{email:"compliance@itsuppliea.co.uk"},kpis:{quality:4.6,onTime:89,csat:4.5,jobs:27,complaints:0},lastReviewed:"2026-10-01",
+   docs:{pi:{actualCover:2000000,expiry:"2027-09-30",fileName:"PI_ITA.pdf",status:"verified"},pl:{actualCover:1000000,expiry:"2027-09-30",fileName:"PL_ITA.pdf",status:"verified"},cyber:{actualCover:1000000,expiry:"2027-09-30",fileName:"CyberLiability_ITA.pdf",status:"verified"},ce:{status:"verified",value:"CE-2026-78901"},gdpr_policy:{fileName:"GDPR_ITA.pdf",status:"verified"},ico_reg:{status:"verified",value:"ZG789012"},smb_code:{status:"confirmed"}},
+   auditLog:[{at:"2026-10-01T09:00:00Z",actor:"Supplier",action:"Full submission including Cyber Liability and Cyber Essentials"},{at:"2026-10-05T10:00:00Z",actor:"SMB Staff",action:"All verified — highest-scoring IT supplier on panel"}]},
+  {id:"s-it-b",name:"IT Supplier B",categories:["IT & cyber"],contact:{email:"info@itsupplierb.co.uk"},kpis:{quality:4.1,onTime:84,csat:4.2,jobs:15,complaints:1},lastReviewed:"2026-06-01",
+   docs:{pi:{actualCover:2000000,expiry:"2026-11-30",fileName:"PI_ITB.pdf",status:"expired"},pl:{actualCover:1000000,expiry:"2027-05-31",fileName:"PL_ITB.pdf",status:"verified"},gdpr_policy:{fileName:"GDPR_ITB.pdf",status:"verified"},smb_code:{status:"confirmed"}},
+   auditLog:[{at:"2026-06-01T09:00:00Z",actor:"Supplier",action:"Initial submission — missing Cyber Liability, CE cert, ICO registration"},{at:"2026-11-30T09:00:00Z",actor:"SMB Staff",action:"⚠ PI Insurance expired. Suspended from new job matching"}]},
+  {id:"s-hr-a",name:"HR Supplier A",categories:["HR & payroll"],contact:{email:"compliance@hrsuppliea.co.uk"},kpis:{quality:4.7,onTime:95,csat:4.8,jobs:33,complaints:0},lastReviewed:"2026-11-01",
+   docs:{pi:{actualCover:1000000,expiry:"2027-10-31",fileName:"PI_HRA.pdf",status:"verified"},pl:{actualCover:1000000,expiry:"2027-10-31",fileName:"PL_HRA.pdf",status:"verified"},el:{actualCover:5000000,expiry:"2027-10-31",fileName:"EL_HRA.pdf",status:"verified"},cipp:{status:"verified",value:"CIPP 334455"},gdpr_policy:{fileName:"GDPR_HRA.pdf",status:"verified"},ico_reg:{status:"verified",value:"ZH334455"},smb_code:{status:"confirmed"},modern_slavery:{fileName:"MSS_HRA.pdf",status:"verified"}},
+   auditLog:[{at:"2026-11-01T08:00:00Z",actor:"Supplier",action:"Comprehensive submission including EL and Modern Slavery"},{at:"2026-11-05T09:00:00Z",actor:"SMB Staff",action:"Fully verified — 100% compliant. Best-in-class submission."}]},
+  {id:"s-mkt-a",name:"Marketing Supplier A",categories:["Website design & creation","Logo design"],contact:{email:"hello@marketinga.co.uk"},kpis:{quality:4.4,onTime:86,csat:4.5,jobs:18,complaints:0},lastReviewed:"2026-09-15",
+   docs:{pi:{actualCover:500000,expiry:"2027-08-31",fileName:"PI_MktA.pdf",status:"verified"},pl:{actualCover:1000000,expiry:"2027-08-31",fileName:"PL_MktA.pdf",status:"verified"},gdpr_policy:{fileName:"GDPR_MktA_v2.pdf",status:"pending",uploadedAt:"2026-11-25"},ico_reg:{status:"verified",value:"ZI001122"},smb_code:{status:"confirmed"}},
+   auditLog:[{at:"2026-09-10T10:00:00Z",actor:"Supplier",action:"Initial submission"},{at:"2026-11-25T16:00:00Z",actor:"Supplier",action:"Uploaded updated GDPR_MktA_v2.pdf — pending review"}]},
+  {id:"s-form-a",name:"Formation Supplier A",categories:["Company formation","Office presence","Business banking setup"],contact:{email:"compliance@formationa.co.uk"},kpis:{quality:4.5,onTime:98,csat:4.6,jobs:62,complaints:0},lastReviewed:"2026-11-15",
+   docs:{pi:{actualCover:2000000,expiry:"2027-11-30",fileName:"PI_FormA.pdf",status:"verified"},ch_agent:{status:"verified",value:"CH Agent 556677"},gdpr_policy:{fileName:"GDPR_FormA.pdf",status:"verified"},ico_reg:{status:"verified",value:"ZJ556677"},smb_code:{status:"confirmed"}},
+   auditLog:[{at:"2026-11-10T09:00:00Z",actor:"Supplier",action:"Full document submission"},{at:"2026-11-15T10:00:00Z",actor:"SMB Staff",action:"All verified — highest job volume on panel, fully compliant"}]},
+];
+/* ─── state ─── */
+const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10);};
+const CUST_SEED=[
+  {id:"c1",name:"Bright Future Bakery Ltd",route:"Startup",joined:daysAgo(80),spend:4200,jobs:6,avgSatisfaction:4.3,lastActive:daysAgo(8),categories:{Accounting:1800,Legal:900,"IT & cyber":1500},auditRecs:["Register for VAT","Upgrade POS system"],reworkJobs:0,changeRequests:2,suppliers:["s-acc-a","s-it-a"],notes:[]},
+  {id:"c2",name:"TechForward Consulting Ltd",route:"Existing Business",joined:daysAgo(160),spend:12800,jobs:14,avgSatisfaction:4.7,lastActive:daysAgo(2),categories:{"Bookkeeping & accounting":4200,"Legal":3600,"IT & cyber":5000},auditRecs:[],reworkJobs:1,changeRequests:5,suppliers:["s-acc-a","s-it-a"],notes:[]},
+  {id:"c3",name:"GreenLeaf Landscaping",route:"Startup",joined:daysAgo(60),spend:1100,jobs:2,avgSatisfaction:3.8,lastActive:daysAgo(45),categories:{"Bookkeeping & accounting":600,"HR & payroll":500},auditRecs:["Obtain public liability insurance","Draft health & safety policy"],reworkJobs:1,changeRequests:0,suppliers:["s-acc-b"],notes:[]},
+  {id:"c4",name:"Meridian Property Management",route:"Accountant Client",joined:daysAgo(170),spend:21400,jobs:22,avgSatisfaction:4.5,lastActive:daysAgo(3),categories:{"Legal":9800,"Bookkeeping & accounting":7200,"HR & payroll":4400},auditRecs:["Review lease agreements"],reworkJobs:0,changeRequests:8,suppliers:["s-acc-a","s-hr-a"],notes:[]},
+  {id:"c5",name:"Sunrise Café Group",route:"Startup",joined:daysAgo(120),spend:800,jobs:3,avgSatisfaction:3.5,lastActive:daysAgo(95),categories:{"Bookkeeping & accounting":500,"Company formation":300},auditRecs:["Apply for premises licence","Register with HMRC"],reworkJobs:1,changeRequests:1,suppliers:["s-form-a"],notes:[]},
+  {id:"c6",name:"Pinnacle HR Solutions",route:"Existing Business",joined:daysAgo(90),spend:7600,jobs:9,avgSatisfaction:4.6,lastActive:daysAgo(6),categories:{"Legal":3200,"Bookkeeping & accounting":2400,"HR & payroll":2000},auditRecs:[],reworkJobs:0,changeRequests:3,suppliers:["s-acc-a","s-hr-a"],notes:[]},
+  {id:"c7",name:"BlueSky Digital Agency",route:"Accountant Client",joined:daysAgo(35),spend:0,jobs:0,avgSatisfaction:null,lastActive:daysAgo(35),categories:{},auditRecs:["Register trademark","Set up payroll"],reworkJobs:0,changeRequests:0,suppliers:[],notes:[]},
+  {id:"c8",name:"Hartley & Sons Builders",route:"Existing Business",joined:daysAgo(140),spend:5400,jobs:7,avgSatisfaction:4.1,lastActive:daysAgo(55),categories:{"HR & payroll":3200,"Bookkeeping & accounting":1200,"Insurance":1000},auditRecs:["Renew CIS registration"],reworkJobs:2,changeRequests:4,suppliers:["s-acc-b","s-ins-a"],notes:[]}
+];
+const S={view:"staff-dash",suppId:null,suppliers:SEED.map(x=>Object.assign({},x)),loaded:true,db:null,assets:null,uid:null,activeTab:{},isStaff:true,editDoc:null,uploadBusy:false,filterStatus:"all",filterTier:"all",search:"",supplierQuickFilter:null,supplierColFilters:{insExpiry:"all",pendingDocs:"all",lastReviewedSort:"none",lastReviewedFrom:"",lastReviewedTo:""},
+  dashTab:"suppliers",custId:null,customers:CUST_SEED,custSearch:"",custFilters:{route:"all",status:"all",spendBand:"all",jobsBand:"all",csatBand:"all",lastActiveSort:"none",lastActiveFrom:"",lastActiveTo:"",recsBand:"all",quickFilter:null}};
+
+function initCaps(){
+  // Show page immediately with SEED data, then upgrade silently if db available
+  const hash=location.hash;
+  if(hash.startsWith("#supplier/")){S.view="supplier-portal";S.suppId=decodeURIComponent(hash.slice(10));}
+  render();
+  // Background db connection — never blocks initial render
+  setTimeout(async()=>{
+    try{
+      const cl=window.claude;
+      if(!cl) return;
+      const db=await Promise.race([cl.use("db"),new Promise(r=>setTimeout(r,6000,null))]).catch(()=>null);
+      const assets=await Promise.race([cl.use("assets"),new Promise(r=>setTimeout(r,3000,null))]).catch(()=>null);
+      if(db) S.db=db;
+      if(assets) S.assets=assets;
+      if(S.db){
+        S.db.collection("suppliers").onSnapshot(
+          snap=>{
+            const live=snap.docs.map(d=>Object.assign({id:d.id},d.data()));
+            if(live.length) S.suppliers=live;
+            render();
+          },
+          ()=>{}
+        );
+      }
+    }catch(e){}
+  },0);
+}
+async function saveSupplier(sup){
+  S.suppliers=S.suppliers.map(s=>s.id===sup.id?sup:s);
+  if(!S.suppliers.find(s=>s.id===sup.id))S.suppliers.push(sup);
+  if(S.db){try{const {id,...data}=sup;await S.db.doc("suppliers/"+id).set(JSON.parse(JSON.stringify(data)));}catch(e){toast("Save failed — try again.");}}
+}
+async function addNote(supId,text){
+  const sup=S.suppliers.find(s=>s.id===supId);if(!sup)return;
+  const notes=(sup.notes||[]).concat({at:new Date().toISOString(),by:"SMB Staff",text});
+  await saveSupplier(Object.assign({},sup,{notes}));
+}
+
+/* ─── upload ─── */
+async function uploadDoc(supId,docId,file){
+  if(!S.assets){toast("Document storage not available. Please enable the assets permission.");return;}
+  if(file.size>20*1024*1024){toast("File is too large (max 20 MB).");return;}
+  S.uploadBusy=true;render();
+  toast("Uploading…");
+  try{
+    const result=await S.assets.upload(file);
+    const sup=S.suppliers.find(s=>s.id===supId);
+    if(!sup)return;
+    const existing=sup.docs||{};
+    const updated=Object.assign({},existing,{[docId]:Object.assign({},existing[docId],{
+      assetId:result.id,url:result.url,fileName:file.name,uploadedAt:new Date().toISOString(),status:"pending"
+    })});
+    const log=(sup.auditLog||[]).concat({at:new Date().toISOString(),actor:"Supplier",action:`Uploaded ${docId}: ${file.name}`});
+    await saveSupplier(Object.assign({},sup,{docs:updated,auditLog:log}));
+    toast("Uploaded — awaiting SMB review.");
+  }catch(e){toast("Upload failed: "+(e.message||"try again"));}
+  S.uploadBusy=false;render();
+}
+async function verifyDoc(supId,docId,expiryVal){
+  const sup=S.suppliers.find(s=>s.id===supId);if(!sup)return;
+  const updated=Object.assign({},sup.docs||{});
+  updated[docId]=Object.assign({},updated[docId],{status:"verified",verifiedAt:new Date().toISOString(),expiry:expiryVal||updated[docId]?.expiry||null});
+  const log=(sup.auditLog||[]).concat({at:new Date().toISOString(),actor:"SMB Staff",action:`Verified ${docId}${expiryVal?" — expiry "+expiryVal:""}`});
+  await saveSupplier(Object.assign({},sup,{docs:updated,auditLog:log,lastReviewed:today()}));
+  toast("Document verified.");render();
+}
+async function rejectDoc(supId,docId){
+  const sup=S.suppliers.find(s=>s.id===supId);if(!sup)return;
+  const updated=Object.assign({},sup.docs||{});
+  updated[docId]=Object.assign({},updated[docId],{status:"rejected",rejectedAt:new Date().toISOString()});
+  const log=(sup.auditLog||[]).concat({at:new Date().toISOString(),actor:"SMB Staff",action:`Rejected ${docId}`});
+  await saveSupplier(Object.assign({},sup,{docs:updated,auditLog:log}));
+  toast("Document rejected — supplier will be notified.");render();
+}
+async function saveNumberField(supId,docId,value){
+  const sup=S.suppliers.find(s=>s.id===supId);if(!sup)return;
+  const updated=Object.assign({},sup.docs||{});
+  updated[docId]=Object.assign({},updated[docId],{value,status:"pending",uploadedAt:new Date().toISOString()});
+  const log=(sup.auditLog||[]).concat({at:new Date().toISOString(),actor:"Supplier",action:`Submitted ${docId}: ${value}`});
+  await saveSupplier(Object.assign({},sup,{docs:updated,auditLog:log}));
+  toast("Saved — awaiting SMB verification.");
+}
+async function confirmPolicy(supId,docId,confirmed){
+  const sup=S.suppliers.find(s=>s.id===supId);if(!sup)return;
+  const updated=Object.assign({},sup.docs||{});
+  updated[docId]=Object.assign({},updated[docId],{status:confirmed?"confirmed":"missing",confirmedAt:confirmed?new Date().toISOString():null});
+  const log=(sup.auditLog||[]).concat({at:new Date().toISOString(),actor:"Supplier",action:confirmed?`Confirmed ${docId}`:`Withdrew confirmation of ${docId}`});
+  await saveSupplier(Object.assign({},sup,{docs:updated,auditLog:log}));
+}
+
+/* ─── render helpers ─── */
+function statusDot(st){const m={valid:"dot-green",verified:"dot-green",confirmed:"dot-green",pending:"dot-amber",expiring:"dot-amber",expired:"dot-red",rejected:"dot-red",missing:"dot-grey"};return m[st]||"dot-grey";}
+function statusLabel(st){const m={valid:"Valid",verified:"Verified ✓",confirmed:"Confirmed ✓",pending:"Pending review",expiring:"Expiring soon",expired:"Expired",rejected:"Rejected",missing:"Not submitted"};return m[st]||"Not submitted";}
+function tierLabel(t){return t==="critical"?"Critical":t==="high"?"High":"Standard";}
+function tierCls(t){return t==="critical"?"tier-critical":t==="high"?"tier-high":"tier-standard";}
+function catTier(cats){const tiers=(cats||[]).map(c=>CAT_REQ[c]?.tier||"standard");if(tiers.includes("critical"))return"critical";if(tiers.includes("high"))return"high";return"standard";}
+
+/* ─── VIEWS ─── */
+function render(){
+  try{_render();}catch(e){
+    const app=document.getElementById("app");
+    if(app) app.innerHTML=`<div class="panel" style="margin:24px"><h2>Display error</h2><p class="muted">${e.message||e}</p><button class="btn" onclick="location.reload()">Reload</button></div>`;
+  }
+}
+function _render(){
+  const app=$("#app"),tr=$("#top-r");
+  if(S.view==="staff-dash"){
+    tr.innerHTML=`<a class="btn sml ghost" href="https://claude.ai/artifact/L2FFXHYTkKBoyaEuwNdt4x" target="_blank" rel="noopener">Procurement</a>`;
+    app.innerHTML=renderDash();bindDash();
+  }else if(S.view==="staff-sup"){
+    tr.innerHTML=`<button class="btn sml ghost" id="back-btn">← All suppliers</button>`;
+    app.innerHTML=renderSupplierDetail();bindSupDetail();
+    document.getElementById("back-btn")?.addEventListener("click",()=>{S.view="staff-dash";render();window.scrollTo(0,0);});
+  }else if(S.view==="staff-cust"){
+    tr.innerHTML=`<button class="btn sml ghost" id="back-btn">← All customers</button>`;
+    app.innerHTML=renderCustomerDetail();
+    document.getElementById("back-btn")?.addEventListener("click",()=>{S.view="staff-dash";S.dashTab="customers";render();window.scrollTo(0,0);});
+  }else{
+    tr.innerHTML=``;
+    app.innerHTML=renderPortal();bindPortal();
+  }
+}
+
+/* ── Staff dashboard ── */
+function renderDash(){
+  const dashTab=S.dashTab||"suppliers";
+  const tabStrip=`<div class="tabs" style="margin-bottom:4px">
+    <button class="tab ${dashTab==="suppliers"?"on":""}" data-dash-tab="suppliers">🏢 Suppliers</button>
+    <button class="tab ${dashTab==="customers"?"on":""}" data-dash-tab="customers">👥 Customers</button>
+  </div>`;
+  if(dashTab==="customers"){
+    return`<div class="stack"><div class="row spread"><div><h1>SMB Compliance Dashboard</h1><p class="muted small" style="margin-top:4px">${esc(today())}</p></div></div>${tabStrip}${renderCustomerDash()}</div>`;
+  }
+  const sups=applyFilters();
+  const all=S.suppliers;
+  const nc=countNonCompliant(all),pr=countPendingReview(all),e30=countExpiring(all,30),e60=countExpiring(all,60);
+  const compliant=all.filter(s=>calcScore(s)>=90).length;
+  const compRate=all.length?Math.round(compliant/all.length*100):0;
+  const qf=S.supplierQuickFilter;
+  const ss="border:1px solid var(--line);border-radius:4px;padding:2px 5px;font-size:11px;background:var(--sur);color:var(--ink);cursor:pointer;min-width:70px";
+  return`<div class="stack">
+  <div class="row spread">
+    <div><h1>SMB Compliance Dashboard</h1><p class="muted small" style="margin-top:4px">${all.length} approved suppliers · ${esc(today())}</p></div>
+    <button class="btn pri" data-add-sup>+ Add supplier</button>
+  </div>
+  ${tabStrip}
+
+  <div class="stat-band">
+    <div class="stat"><div class="n ${compRate<70?"red":compRate<90?"amber":"green"}">${compRate}%</div><div class="l">Panel compliant</div></div>
+    <div class="stat" style="cursor:pointer;border-radius:8px;${qf==="non-compliant"?"outline:2px solid var(--acc)":""}" data-sup-filter="non-compliant" title="Click to filter">
+      <div class="n ${nc>0?"red":"green"}">${nc}</div>
+      <div class="l">Non-compliant${qf==="non-compliant"?" <span style='color:var(--acc);font-size:10px'>● on</span>":""}</div>
+    </div>
+    <div class="stat" style="cursor:pointer;border-radius:8px;${qf==="pending"?"outline:2px solid var(--acc)":""}" data-sup-filter="pending" title="Click to filter">
+      <div class="n ${pr>0?"amber":""}">${pr}</div>
+      <div class="l">Docs pending${qf==="pending"?" <span style='color:var(--acc);font-size:10px'>● on</span>":""}</div>
+    </div>
+    <div class="stat" style="cursor:pointer;border-radius:8px;${qf==="expiring30"?"outline:2px solid var(--acc)":""}" data-sup-filter="expiring30" title="Click to filter">
+      <div class="n ${e30>0?"red":""}">${e30}</div>
+      <div class="l">Expiring ≤ 30 days${qf==="expiring30"?" <span style='color:var(--acc);font-size:10px'>● on</span>":""}</div>
+    </div>
+    <div class="stat" style="cursor:pointer;border-radius:8px;${qf==="expiring60"?"outline:2px solid var(--acc)":""}" data-sup-filter="expiring60" title="Click to filter">
+      <div class="n ${e60>0?"amber":""}">${e60}</div>
+      <div class="l">Expiring ≤ 60 days${qf==="expiring60"?" <span style='color:var(--acc);font-size:10px'>● on</span>":""}</div>
+    </div>
+    <div class="stat"><div class="n">${all.length}</div><div class="l">Total suppliers</div></div>
+  </div>
+
+  ${e30>0||pr>0?`<div class="warn-box"><strong>Attention needed:</strong> ${e30>0?`${e30} document${e30>1?"s":""} expire within 30 days. `:""}${pr>0?`${pr} uploaded document${pr>1?"s":""} waiting for your review.`:""}</div>`:""}
+  ${qf?`<div class="ok" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><span>Filtered: <strong>${qf==="non-compliant"?"non-compliant suppliers":qf==="pending"?"suppliers with pending docs":qf==="expiring30"?"suppliers with docs expiring ≤ 30 days":"suppliers with docs expiring ≤ 60 days"}</strong> — ${sups.length} result${sups.length!==1?"s":""}</span><button class="btn sml ghost" data-sup-filter-clear>Clear ×</button></div>`:""}
+
+  <div class="panel" style="padding:0;overflow:hidden">
+    <div style="padding:16px 20px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      <input id="srch" class="f-inp" style="max-width:280px;min-height:38px;padding:8px 12px;font-size:14px" placeholder="Search suppliers…" value="${esc(S.search)}">
+      <span class="small muted">${sups.length} of ${all.length}</span>
+    </div>
+    <div style="padding:12px 0 0">
+      ${sups.length?`<div class="tw" style="border:0;border-radius:0"><table>
+      <thead><tr>
+        <th>Supplier</th>
+        <th style="min-width:110px"><div style="display:flex;flex-direction:column;gap:3px"><span>Tier</span><select data-scf="filterTier" style="${ss}"><option value="all">All</option><option value="critical"${S.filterTier==="critical"?" selected":""}>Critical</option><option value="high"${S.filterTier==="high"?" selected":""}>High</option><option value="standard"${S.filterTier==="standard"?" selected":""}>Standard</option></select></div></th>
+        <th>Score</th>
+        <th style="min-width:140px"><div style="display:flex;flex-direction:column;gap:3px"><span>Status</span><select data-scf="filterStatus" style="${ss}"><option value="all">All</option><option value="compliant"${S.filterStatus==="compliant"?" selected":""}>Compliant (90+)</option><option value="minor"${S.filterStatus==="minor"?" selected":""}>Minor (70–89)</option><option value="action"${S.filterStatus==="action"?" selected":""}>Action (&lt;70)</option><option value="pending"${S.filterStatus==="pending"?" selected":""}>Pending review</option><option value="expiring"${S.filterStatus==="expiring"?" selected":""}>Expiring soon</option></select></div></th>
+        <th style="min-width:130px"><div style="display:flex;flex-direction:column;gap:3px"><span>Insurance expires</span><select data-scf="insExpiry" style="${ss}"><option value="all">All</option><option value="expired"${(S.supplierColFilters||{}).insExpiry==="expired"?" selected":""}>Expired</option><option value="lt30"${(S.supplierColFilters||{}).insExpiry==="lt30"?" selected":""}>Expiring &lt;30d</option><option value="lt60"${(S.supplierColFilters||{}).insExpiry==="lt60"?" selected":""}>Expiring &lt;60d</option><option value="valid"${(S.supplierColFilters||{}).insExpiry==="valid"?" selected":""}>Valid</option></select></div></th>
+        <th style="min-width:110px"><div style="display:flex;flex-direction:column;gap:3px"><span>Docs pending</span><select data-scf="pendingDocs" style="${ss}"><option value="all">All</option><option value="0"${(S.supplierColFilters||{}).pendingDocs==="0"?" selected":""}>None</option><option value="1plus"${(S.supplierColFilters||{}).pendingDocs==="1plus"?" selected":""}>1+</option><option value="2plus"${(S.supplierColFilters||{}).pendingDocs==="2plus"?" selected":""}>2+</option></select></div></th>
+        <th style="min-width:150px"><div style="display:flex;flex-direction:column;gap:3px"><div style="display:flex;gap:4px;align-items:center"><span>Last reviewed</span><select data-scf="lastReviewedSort" style="${ss}"><option value="none">—</option><option value="newest"${(S.supplierColFilters||{}).lastReviewedSort==="newest"?" selected":""}>Newest ↑</option><option value="oldest"${(S.supplierColFilters||{}).lastReviewedSort==="oldest"?" selected":""}>Oldest ↓</option><option value="range"${(S.supplierColFilters||{}).lastReviewedSort==="range"?" selected":""}>Date range…</option></select></div>${(S.supplierColFilters||{}).lastReviewedSort==="range"?`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:2px"><input type="date" id="scf-lr-from" class="f-inp" style="min-height:28px;padding:2px 6px;font-size:11px;max-width:122px" value="${esc((S.supplierColFilters||{}).lastReviewedFrom||"")}" placeholder="From"><input type="date" id="scf-lr-to" class="f-inp" style="min-height:28px;padding:2px 6px;font-size:11px;max-width:122px" value="${esc((S.supplierColFilters||{}).lastReviewedTo||"")}" placeholder="To"></div>`:""}</div></th>
+        <th></th>
+      </tr></thead>
+      <tbody>${sups.map(s=>{
+        const score=calcScore(s);
+        const st=overallStatus(s);
+        const tier=catTier(s.categories);
+        const pend=Object.values(s.docs||{}).filter(d=>d.status==="pending").length;
+        const nearExp=Object.entries(s.docs||{}).filter(([,d])=>d.expiry&&daysTo(d.expiry)>=0&&daysTo(d.expiry)<=30);
+        const rowCls=score<70?"row-bad":pend>0||nearExp.length>0?"row-warn":"";
+        const minPiExp=(s.docs||{}).pi?.expiry;
+        return`<tr class="${rowCls}">
+          <td><button class="lbtn" data-open="${esc(s.id)}">${esc(s.name)}</button><div class="small muted">${esc((s.categories||[]).slice(0,2).join(", "))}${(s.categories||[]).length>2?" +"+((s.categories||[]).length-2):""}</div></td>
+          <td><span class="${tierCls(tier)}">${esc(tierLabel(tier))}</span></td>
+          <td><div class="row" style="gap:8px"><div class="ring ${scoreClass(score)}" style="width:44px;height:44px;font-size:16px">${score}</div></div></td>
+          <td><span class="pill ${st.cls}">${esc(st.label)}</span></td>
+          <td>${minPiExp?expiryBadge(minPiExp):"<span class='small muted'>Not submitted</span>"}</td>
+          <td>${pend?`<span class="pill pill-blue">${pend} pending</span>`:"<span class='small muted'>—</span>"}</td>
+          <td class="small muted">${fdate(s.lastReviewed)||"—"}</td>
+          <td><button class="btn sml" data-open="${esc(s.id)}">Review</button></td>
+        </tr>`}).join("")}
+      </tbody></table></div>`:`<div class="empty muted"><p>No suppliers match the current filters.</p></div>`}
+    </div>
+  </div>
+  ${addSupPanel()}
+</div>`;
+}
+function addSupPanel(){return`<div id="add-sup-panel" style="display:none" class="panel stack">
+  <h2>Add supplier to approved panel</h2>
+  <div class="f-grid">
+    <div><label class="f-label">Business name</label><input id="ns-name" class="f-inp" placeholder="e.g. Legal Supplier A Ltd"></div>
+    <div><label class="f-label">Contact email</label><input id="ns-email" class="f-inp" type="email" placeholder="supplier@example.com"></div>
+  </div>
+  <div><label class="f-label">Service categories (pick all that apply)</label>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
+      ${Object.keys(CAT_REQ).map(c=>`<label style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1.5px solid var(--line);border-radius:999px;cursor:pointer;font-size:13px;font-weight:500"><input type="checkbox" value="${esc(c)}" class="ns-cat" style="accent-color:var(--acc)">${esc(c)}</label>`).join("")}
+    </div>
+  </div>
+  <div class="row"><button class="btn pri" id="ns-save">Add supplier</button><button class="btn" data-add-sup>Cancel</button></div>
+</div>`;}
+function applyFilters(){
+  const qf=S.supplierQuickFilter;
+  const cf=S.supplierColFilters||{};
+  const result=S.suppliers.filter(s=>{
+    const score=calcScore(s);
+    const tier=catTier(s.categories);
+    const pend=Object.values(s.docs||{}).some(d=>d.status==="pending");
+    const pendCount=Object.values(s.docs||{}).filter(d=>d.status==="pending").length;
+    const nearExp=Object.values(s.docs||{}).some(d=>d.expiry&&daysTo(d.expiry)>=0&&daysTo(d.expiry)<=30);
+    if(S.search&&!s.name.toLowerCase().includes(S.search.toLowerCase()))return false;
+    if(S.filterTier!=="all"&&tier!==S.filterTier)return false;
+    if(S.filterStatus==="compliant"&&score<90)return false;
+    if(S.filterStatus==="minor"&&(score<70||score>=90))return false;
+    if(S.filterStatus==="action"&&score>=70)return false;
+    if(S.filterStatus==="pending"&&!pend)return false;
+    if(S.filterStatus==="expiring"&&!nearExp)return false;
+    if(qf==="non-compliant"&&score>=70)return false;
+    if(qf==="pending"&&!pend)return false;
+    if(qf==="expiring30"&&!Object.values(s.docs||{}).some(d=>d.expiry&&daysTo(d.expiry)>=0&&daysTo(d.expiry)<=30))return false;
+    if(qf==="expiring60"&&!Object.values(s.docs||{}).some(d=>d.expiry&&daysTo(d.expiry)>=0&&daysTo(d.expiry)<=60))return false;
+    if(cf.insExpiry&&cf.insExpiry!=="all"){const piExp=(s.docs||{}).pi?.expiry;const dd=piExp!=null?daysTo(piExp):null;if(cf.insExpiry==="expired"&&(dd===null||dd>=0))return false;if(cf.insExpiry==="lt30"&&(dd===null||dd<0||dd>30))return false;if(cf.insExpiry==="lt60"&&(dd===null||dd<0||dd>60))return false;if(cf.insExpiry==="valid"&&(dd===null||dd<0))return false;}
+    if(cf.pendingDocs&&cf.pendingDocs!=="all"){if(cf.pendingDocs==="0"&&pendCount!==0)return false;if(cf.pendingDocs==="1plus"&&pendCount<1)return false;if(cf.pendingDocs==="2plus"&&pendCount<2)return false;}
+    if(cf.lastReviewedFrom&&s.lastReviewed&&s.lastReviewed<cf.lastReviewedFrom)return false;
+    if(cf.lastReviewedTo&&s.lastReviewed&&s.lastReviewed>cf.lastReviewedTo)return false;
+    return true;
+  });
+  if(cf.lastReviewedSort==="newest")return result.sort((a,b)=>(b.lastReviewed||"").localeCompare(a.lastReviewed||""));
+  if(cf.lastReviewedSort==="oldest")return result.sort((a,b)=>(a.lastReviewed||"").localeCompare(b.lastReviewed||""));
+  return result.sort((a,b)=>calcScore(a)-calcScore(b));
+}
+
+/* ── Supplier detail (staff) ── */
+function renderSupplierDetail(){
+  const sup=S.suppliers.find(s=>s.id===S.suppId);
+  if(!sup)return`<div class="empty"><p class="muted">Supplier not found. <button class="btn sml ghost" id="back-btn">Go back</button></p></div>`;
+  const score=calcScore(sup);const st=overallStatus(sup);const tier=catTier(sup.categories);
+  const tab=S.activeTab[S.suppId]||"compliance";
+  const reqs=getRequirements(sup.categories||[]);
+  return`<div class="stack">
+  <div class="panel" style="border:0;padding:0;background:transparent">
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+      <div class="ring ${scoreClass(score)}" style="width:72px;height:72px;font-size:24px">${score}</div>
+      <div style="flex:1;min-width:200px">
+        <div class="row" style="gap:8px;margin-bottom:4px">
+          <span class="${tierCls(tier)}">${esc(tierLabel(tier))}</span>
+          <span class="pill ${st.cls}">${esc(st.label)}</span>
+        </div>
+        <h1 style="font-size:26px">${esc(sup.name)}</h1>
+        <p class="small muted" style="margin-top:4px">${esc((sup.categories||[]).join(" · "))} · Last reviewed ${fdate(sup.lastReviewed)||"never"}</p>
+        ${sup.contact?.email?`<p class="small muted" style="margin-top:2px">📧 ${esc(sup.contact.email)}</p>`:""}
+      </div>
+      <div class="row" style="gap:8px">
+        <button class="btn sml pri" data-portal-link>Send portal link</button>
+        <button class="btn sml" data-add-note>Add note</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="padding:0;overflow:hidden">
+    <div class="tabs">
+      <button class="tab ${tab==="compliance"?"on":""}" data-tab="compliance">Compliance checklist</button>
+      <button class="tab ${tab==="docs"?"on":""}" data-tab="docs">Documents</button>
+      <button class="tab ${tab==="kpis"?"on":""}" data-tab="kpis">KPIs & performance</button>
+      <button class="tab ${tab==="log"?"on":""}" data-tab="log">Audit log</button>
+    </div>
+    <div style="padding:22px">
+      ${tab==="compliance"?renderComplianceTab(sup,reqs):tab==="docs"?renderDocsTab(sup,reqs):tab==="kpis"?renderKPIsTab(sup):renderLogTab(sup)}
+    </div>
+  </div>
+  <div id="note-panel" style="display:none" class="panel stack">
+    <h3>Add a note</h3>
+    <textarea id="note-txt" class="f-inp" rows="3" placeholder="Note for the audit trail…"></textarea>
+    <div class="row"><button class="btn pri" id="note-save">Save note</button><button class="btn" data-add-note>Cancel</button></div>
+  </div>
+</div>`;}
+
+function renderComplianceTab(sup,reqs){
+  const docs=sup.docs||{};
+  const makeRow=(docId,label,desc,type,required,minCover)=>{
+    const d=docs[docId]||{};const st=statusOf(d);
+    const isFile=type==="policy"||type==="insurance";
+    const isReg=type==="reg_number";
+    const isConf=type==="confirmation";
+    const coverOk=!minCover||!d.actualCover||(+d.actualCover>=+minCover);
+    return`<div class="doc-row">
+      <div class="doc-status-dot ${statusDot(st)}" title="${esc(statusLabel(st))}"></div>
+      <div class="doc-info">
+        <div class="doc-name">${esc(label)} ${required?'<span style="color:var(--bad);font-size:11px">Required</span>':'<span class="small muted">Optional</span>'}</div>
+        <div class="doc-meta">${esc(desc||"")}${minCover?` · Min cover: ${gbp(minCover)}`:""}
+        ${d.fileName?` · <strong>${esc(d.fileName)}</strong>`:""}${d.value?` · ${esc(d.value)}`:""}${d.expiry?` · `+expiryBadge(d.expiry):""}</div>
+        ${!coverOk?`<div class="small" style="color:var(--bad)">⚠ Declared cover ${gbp(d.actualCover)} is below the minimum ${gbp(minCover)}</div>`:""}
+        ${d.status==="pending"&&S.isStaff?`<div class="row" style="gap:6px;margin-top:8px">
+          ${isFile&&d.url?`<a class="btn sml" href="${esc("/_blob/"+d.assetId)}" target="_blank" rel="noopener">View document</a>`:""}
+          ${isReg?`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input id="exp-${esc(docId)}" class="f-inp" style="max-width:160px;min-height:34px;padding:6px 10px;font-size:13px" type="date" placeholder="Expiry date"><button class="btn sml pri" data-verify="${esc(docId)}">Verify ✓</button><button class="btn sml warn-btn" data-reject="${esc(docId)}">Reject ✗</button></div>`:`<button class="btn sml pri" data-verify="${esc(docId)}">Verify ✓</button><button class="btn sml warn-btn" data-reject="${esc(docId)}">Reject ✗</button>`}
+        </div>`:""}
+      </div>
+      <div class="doc-actions">
+        <span class="pill ${st==="verified"||st==="valid"||st==="confirmed"?"pill-green":st==="pending"?"pill-blue":st==="expiring"?"pill-amber":"pill-red"}">${esc(statusLabel(st))}</span>
+        ${isFile&&d.url&&st!=="pending"?`<a class="btn sml ghost" href="${esc("/_blob/"+d.assetId)}" target="_blank" rel="noopener">View</a>`:""}
+      </div>
+    </div>`;
+  };
+  const ins=reqs.ins; const regs=reqs.regs;
+  return`<div class="stack">
+  ${calcScore(sup)<90?`<div class="warn-box">Score: ${calcScore(sup)}/100. Items below need attention before this supplier can receive new jobs.</div>`:`<div class="ok">✓ Fully compliant — score ${calcScore(sup)}/100</div>`}
+  <h3>Insurance documents</h3>
+  <div>${ins.map(r=>makeRow(r.id,r.label,"Upload certificate showing insurer, policy number, limit and expiry","insurance",r.required,r.minCover)).join("")}</div>
+  ${regs.length?`<h3 style="margin-top:8px">Professional registrations</h3>
+  <div>${regs.map(r=>makeRow(r.id,r.label,"Enter registration number for verification","reg_number",r.required,null)).join("")}</div>`:""}
+  <h3 style="margin-top:8px">GDPR & policies</h3>
+  <div>${UNIVERSAL_DOCS.map(r=>makeRow(r.id,r.label,r.desc,r.type,r.required,null)).join("")}</div>
+</div>`;}
+
+function renderDocsTab(sup,reqs){
+  const docs=sup.docs||{};const all=[];
+  reqs.ins.forEach(r=>all.push({id:r.id,label:r.label,type:"insurance"}));
+  reqs.regs.forEach(r=>all.push({id:r.id,label:r.label,type:"reg_number"}));
+  UNIVERSAL_DOCS.forEach(r=>all.push({id:r.id,label:r.label,type:r.type}));
+  return`<div class="stack">
+  <p class="muted">All documents uploaded by this supplier. Click View to open the original file.</p>
+  <div class="tw"><table><thead><tr><th>Document</th><th>File / Value</th><th>Uploaded</th><th>Expiry</th><th>Status</th><th></th></tr></thead><tbody>
+  ${all.map(({id,label,type})=>{
+    const d=docs[id]||{};const st=statusOf(d);
+    return`<tr><td>${esc(label)}</td><td>${d.fileName||d.value||"<span class='muted small'>Not submitted</span>"}</td><td class="small muted">${fdate(d.uploadedAt)||"—"}</td><td>${d.expiry?expiryBadge(d.expiry):"—"}</td><td><span class="pill ${st==="verified"||st==="confirmed"?"pill-green":st==="pending"?"pill-blue":st==="expiring"?"pill-amber":"pill-red"}">${esc(statusLabel(st))}</span></td><td>${d.url?`<a class="btn sml ghost" href="${esc("/_blob/"+d.assetId)}" target="_blank" rel="noopener">View</a>`:"—"}</td></tr>`;
+  }).join("")}
+  </tbody></table></div>
+</div>`;}
+
+function renderKPIsTab(sup){
+  const k=sup.kpis||{};
+  const bar=(v,max,cls)=>`<div class="cbar" style="max-width:200px"><i style="width:${Math.min(100,Math.round(v/max*100))}%;background:${cls}"></i></div>`;
+  return`<div class="stack">
+  <p class="muted">Performance data from completed jobs on the SMB platform. Updates automatically when customers rate completed work.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">
+    ${[["Quality","quality",5,k.quality,"var(--acc)"],["On-time delivery","onTime",100,k.onTime,"var(--acc)"],["Customer satisfaction","csat",5,k.csat,"#6B21A8"],["Jobs completed","jobs",50,k.jobs,"var(--focus)"],["Complaints","complaints",10,k.complaints,"var(--bad)"]].map(([l,key,max,val,col])=>`
+    <div class="panel">
+      <div class="small muted" style="margin-bottom:4px">${esc(l)}</div>
+      <div style="font-family:'Bricolage Grotesque',Figtree,sans-serif;font-size:28px;font-weight:650;margin-bottom:6px">${val!=null?val+(key==="onTime"?"%":key==="quality"||key==="csat"?" / 5":""):""}<span class="small muted" style="font-size:14px">${val==null?" — no data yet":""}</span></div>
+      ${val!=null?bar(val,max,col):""}
+    </div>`).join("")}
+  </div>
+  <div class="panel">
+    <h3 style="margin-bottom:12px">KPI Targets vs Actuals</h3>
+    ${[["Quality of work","quality","≥ 4.0 / 5","",k.quality!=null?k.quality+"/ 5":null],["On-time delivery","onTime","≥ 90%","",k.onTime!=null?k.onTime+"%":null],["Customer satisfaction","csat","≥ 4.0 / 5","",k.csat!=null?k.csat+" / 5":null],["Complaint rate","complaints","0 complaints","",k.complaints!=null?k.complaints+" complaints":null]].map(([l,key,target,,actual])=>{
+      const pass=actual&&(key==="complaints"?k.complaints===0:(key==="onTime"?k.onTime>=90:k[key]>=4.0));
+      return`<div class="doc-row">
+        <div class="doc-status-dot ${actual?pass?"dot-green":"dot-red":"dot-grey"}"></div>
+        <div class="doc-info"><div class="doc-name">${esc(l)}</div><div class="small muted">Target: ${esc(target)}</div></div>
+        <div>${actual?`<span class="pill ${pass?"pill-green":"pill-red"}">${esc(actual)}</span>`:"<span class='small muted'>No data</span>"}</div>
+      </div>`;}).join("")}
+  </div>
+</div>`;}
+
+function renderLogTab(sup){
+  const log=(sup.auditLog||[]).slice().reverse();
+  return`<div><p class="muted small" style="margin-bottom:12px">Full audit trail — every document upload, verification, rejection and note.</p>
+  ${log.length?log.map(e=>`<div class="log-item"><span class="log-time">${fdate(e.at)} ${new Date(e.at).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}</span><span style="font-weight:600;color:var(--muted);min-width:90px">${esc(e.actor)}</span><span>${esc(e.action)}</span></div>`).join(""):`<div class="empty muted"><p>No activity recorded yet.</p></div>`}
+  ${(sup.notes||[]).slice().reverse().map(n=>`<div class="log-item"><span class="log-time">${fdate(n.at)}</span><span style="font-weight:600;color:var(--muted);min-width:90px">${esc(n.by)}</span><span>📝 ${esc(n.text)}</span></div>`).join("")}
+</div>`;}
+
+/* ── Customer dashboard (staff) ── */
+function custStatus(c){
+  if(!c.jobs)return{label:"Not converted",cls:"pill-red"};
+  const ago=-daysTo(c.lastActive);
+  if(ago<=30)return{label:"Active",cls:"pill-green"};
+  if(ago<=90)return{label:"Quiet",cls:"pill-amber"};
+  return{label:"Dormant",cls:"pill-red"};
+}
+function gmvTotal(custs){return custs.reduce((a,c)=>a+c.spend,0);}
+function atRisk(custs){return custs.filter(c=>{if(!c.jobs)return false;const ago=-daysTo(c.lastActive);return ago>60||(c.avgSatisfaction!=null&&c.avgSatisfaction<3.5);}).length;}
+
+function applyCustFilters(custs){
+  const f=S.custFilters||{};
+  let r=custs;
+  if(f.quickFilter==="at-risk")r=r.filter(c=>{if(!c.jobs)return false;const ago=-daysTo(c.lastActive);return ago>60||(c.avgSatisfaction!=null&&c.avgSatisfaction<3.5);});
+  if(f.quickFilter==="unconverted")r=r.filter(c=>!c.jobs&&(c.auditRecs||[]).length>0);
+  if(S.custSearch)r=r.filter(c=>c.name.toLowerCase().includes(S.custSearch.toLowerCase()));
+  if(f.route&&f.route!=="all")r=r.filter(c=>c.route===f.route);
+  if(f.status&&f.status!=="all")r=r.filter(c=>custStatus(c).label===f.status);
+  if(f.spendBand&&f.spendBand!=="all")r=r.filter(c=>{const sp=c.spend;if(f.spendBand==="lt2500")return sp<2500;if(f.spendBand==="2500-5k")return sp>=2500&&sp<5000;if(f.spendBand==="5k-10k")return sp>=5000&&sp<10000;if(f.spendBand==="10k-20k")return sp>=10000&&sp<20000;if(f.spendBand==="20kplus")return sp>=20000;return true;});
+  if(f.jobsBand&&f.jobsBand!=="all")r=r.filter(c=>{const j=c.jobs;if(f.jobsBand==="0")return j===0;if(f.jobsBand==="1")return j===1;if(f.jobsBand==="2-5")return j>=2&&j<=5;if(f.jobsBand==="6-10")return j>=6&&j<=10;if(f.jobsBand==="11plus")return j>=11;return true;});
+  if(f.csatBand&&f.csatBand!=="all")r=r.filter(c=>{const cs=c.avgSatisfaction;if(f.csatBand==="none")return cs===null;if(cs===null)return false;if(f.csatBand==="lt1")return cs<1;if(f.csatBand==="1-2")return cs>=1&&cs<2;if(f.csatBand==="2-3")return cs>=2&&cs<3;if(f.csatBand==="3-4")return cs>=3&&cs<4;if(f.csatBand==="4-5")return cs>=4;return true;});
+  if(f.recsBand&&f.recsBand!=="all")r=r.filter(c=>{const rc=(c.auditRecs||[]).length;if(f.recsBand==="0")return rc===0;if(f.recsBand==="1")return rc===1;if(f.recsBand==="2")return rc===2;if(f.recsBand==="3plus")return rc>=3;return true;});
+  if(f.lastActiveFrom)r=r.filter(c=>c.lastActive>=f.lastActiveFrom);
+  if(f.lastActiveTo)r=r.filter(c=>c.lastActive<=f.lastActiveTo);
+  if(f.lastActiveSort==="newest")r=[...r].sort((a,b)=>b.lastActive.localeCompare(a.lastActive));
+  if(f.lastActiveSort==="oldest")r=[...r].sort((a,b)=>a.lastActive.localeCompare(b.lastActive));
+  return r;
+}
+
+function renderCustomerDash(){
+  const custs=S.customers||[];
+  const f=S.custFilters||{};
+  const filt=applyCustFilters(custs);
+  const totalGMV=gmvTotal(custs);
+  const smbRev=Math.round(totalGMV*0.15);
+  const ar=atRisk(custs);
+  const unconverted=custs.filter(c=>!c.jobs&&(c.auditRecs||[]).length>0).length;
+  const isAr=f.quickFilter==="at-risk";
+  const isUnconv=f.quickFilter==="unconverted";
+  const ss="border:1px solid var(--line);border-radius:4px;padding:2px 5px;font-size:11px;background:var(--sur);color:var(--ink);cursor:pointer;min-width:70px";
+  const thSel=(attr,opts)=>`<select data-cf="${attr}" style="${ss}"><option value="all">All</option>${opts.map(([v,l])=>`<option value="${v}"${f[attr]===v?" selected":""}>${l}</option>`).join("")}</select>`;
+  return`
+  <div class="stat-band">
+    <div class="stat"><div class="n">${gbp(totalGMV)}</div><div class="l">Total GMV</div></div>
+    <div class="stat"><div class="n">${gbp(smbRev)}</div><div class="l">Est. SMB revenue</div></div>
+    <div class="stat" style="cursor:pointer;border-radius:8px;transition:outline .1s;${isAr?"outline:2px solid var(--acc)":""}" data-qs-filter="at-risk" title="Click to filter to at-risk customers">
+      <div class="n ${ar>0?"amber":""} ">${ar}</div>
+      <div class="l">At-risk${isAr?" <span style='color:var(--acc);font-size:10px'>● on</span>":""}</div>
+    </div>
+    <div class="stat" style="cursor:pointer;border-radius:8px;transition:outline .1s;${isUnconv?"outline:2px solid var(--acc)":""}" data-qs-filter="unconverted" title="Click to filter to unconverted audits">
+      <div class="n ${unconverted>0?"amber":""} ">${unconverted}</div>
+      <div class="l">Unconverted${isUnconv?" <span style='color:var(--acc);font-size:10px'>● on</span>":""}</div>
+    </div>
+    <div class="stat"><div class="n">${custs.length}</div><div class="l">Total customers</div></div>
+  </div>
+
+  ${isAr||isUnconv?`<div class="ok" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><span>Filtered: <strong>${isAr?"at-risk customers":"unconverted audit recommendations"}</strong> — ${filt.length} result${filt.length!==1?"s":""}</span><button class="btn sml ghost" data-cf-clear>Clear ×</button></div>`:""}
+
+  <div class="panel" style="padding:0;overflow:hidden">
+    <div style="padding:16px 20px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      <input id="cust-srch" class="f-inp" style="max-width:280px;min-height:38px;padding:8px 12px;font-size:14px" placeholder="Search customers…" value="${esc(S.custSearch||"")}">
+      <span class="small muted">${filt.length} of ${custs.length} customer${custs.length!==1?"s":""}</span>
+    </div>
+    <div style="padding:4px 0 0;overflow-x:auto">
+      <div class="tw" style="border:0;border-radius:0"><table>
+      <thead><tr>
+        <th>Customer</th>
+        <th style="min-width:120px"><div style="display:flex;flex-direction:column;gap:3px"><span>Route</span>${thSel("route",[["Startup","Startup"],["Existing Business","Existing Biz"],["Accountant Client","Accountant"]])}</div></th>
+        <th style="min-width:120px"><div style="display:flex;flex-direction:column;gap:3px"><span>Status</span>${thSel("status",[["Active","Active"],["Quiet","Quiet"],["Dormant","Dormant"],["Not converted","Not converted"]])}</div></th>
+        <th style="min-width:120px"><div style="display:flex;flex-direction:column;gap:3px"><span>Total spend</span>${thSel("spendBand",[["lt2500","< £2.5k"],["2500-5k","£2.5k–£5k"],["5k-10k","£5k–£10k"],["10k-20k","£10k–£20k"],["20kplus","£20k+"]])}</div></th>
+        <th style="min-width:90px"><div style="display:flex;flex-direction:column;gap:3px"><span>Jobs</span>${thSel("jobsBand",[["0","0"],["1","1"],["2-5","2–5"],["6-10","6–10"],["11plus","11+"]])}</div></th>
+        <th style="min-width:100px"><div style="display:flex;flex-direction:column;gap:3px"><span>Avg CSAT</span>${thSel("csatBand",[["none","No data"],["lt1","< 1"],["1-2","1–2"],["2-3","2–3"],["3-4","3–4"],["4-5","4–5"]])}</div></th>
+        <th style="min-width:160px"><div style="display:flex;flex-direction:column;gap:3px">
+          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><span>Last active</span>
+          <select data-cf="lastActiveSort" style="${ss}"><option value="none">—</option><option value="newest"${f.lastActiveSort==="newest"?" selected":""}>Newest ↑</option><option value="oldest"${f.lastActiveSort==="oldest"?" selected":""}>Oldest ↓</option><option value="range"${f.lastActiveSort==="range"?" selected":""}>Date range…</option></select></div>
+          ${f.lastActiveSort==="range"?`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:2px"><input type="date" id="cf-la-from" class="f-inp" style="min-height:28px;padding:2px 6px;font-size:11px;max-width:122px" value="${esc(f.lastActiveFrom||"")}" placeholder="From"><input type="date" id="cf-la-to" class="f-inp" style="min-height:28px;padding:2px 6px;font-size:11px;max-width:122px" value="${esc(f.lastActiveTo||"")}" placeholder="To"></div>`:""}
+        </div></th>
+        <th style="min-width:80px"><div style="display:flex;flex-direction:column;gap:3px"><span>Recs</span>${thSel("recsBand",[["0","0"],["1","1"],["2","2"],["3plus","3+"]])}</div></th>
+        <th></th>
+      </tr></thead>
+      <tbody>${filt.map(c=>{
+        const st=custStatus(c);
+        const ago=-daysTo(c.lastActive);
+        const rowCls=(ago>60||(c.avgSatisfaction!=null&&c.avgSatisfaction<3.5))&&c.jobs?"row-warn":"";
+        return`<tr class="${rowCls}">
+          <td><button class="lbtn" data-open-cust="${esc(c.id)}">${esc(c.name)}</button></td>
+          <td class="small muted">${esc(c.route)}</td>
+          <td><span class="pill ${st.cls}">${esc(st.label)}</span></td>
+          <td>${gbp(c.spend)}</td>
+          <td>${c.jobs}</td>
+          <td>${c.avgSatisfaction!=null?c.avgSatisfaction+" / 5":"<span class='muted small'>—</span>"}</td>
+          <td class="small muted">${fdate(c.lastActive)||"—"}</td>
+          <td>${(c.auditRecs||[]).length?`<span class="pill pill-amber">${(c.auditRecs||[]).length}</span>`:"<span class='small muted'>—</span>"}</td>
+          <td><button class="btn sml" data-open-cust="${esc(c.id)}">View</button></td>
+        </tr>`;
+      }).join("")}</tbody></table></div>
+      ${!filt.length?`<div class="empty muted" style="padding:24px"><p>No customers match the current filters.</p></div>`:""}
+    </div>
+  </div>`;
+}
+
+function renderCustomerDetail(){
+  const c=S.customers.find(x=>x.id===S.custId);
+  if(!c)return`<div class="empty"><p class="muted">Customer not found.</p></div>`;
+  const st=custStatus(c);
+  const ago=-daysTo(c.lastActive);
+  const catEntries=Object.entries(c.categories||{}).sort((a,b)=>b[1]-a[1]);
+  const totalCatSpend=catEntries.reduce((a,[,v])=>a+v,0)||1;
+  return`<div class="stack">
+  <div class="panel" style="border:0;padding:0;background:transparent">
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+      <div style="flex:1;min-width:200px">
+        <div class="row" style="gap:8px;margin-bottom:4px">
+          <span class="pill ${st.cls}">${esc(st.label)}</span>
+          <span class="pill pill-blue">${esc(c.route)}</span>
+        </div>
+        <h1 style="font-size:26px">${esc(c.name)}</h1>
+        <p class="small muted" style="margin-top:4px">Customer since ${fdate(c.joined)} · Last active ${fdate(c.lastActive)}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-band">
+    <div class="stat"><div class="n">${gbp(c.spend)}</div><div class="l">Total spend</div></div>
+    <div class="stat"><div class="n">${c.jobs}</div><div class="l">Jobs placed</div></div>
+    <div class="stat"><div class="n ${c.avgSatisfaction!=null&&c.avgSatisfaction<3.5?"red":""} ">${c.avgSatisfaction!=null?c.avgSatisfaction+" / 5":"—"}</div><div class="l">Avg CSAT</div></div>
+    <div class="stat"><div class="n ${c.reworkJobs>0?"amber":""} ">${c.reworkJobs}</div><div class="l">Rework requests</div></div>
+    <div class="stat"><div class="n ${ago>60?"red":ago>30?"amber":""} ">${ago}d ago</div><div class="l">Last activity</div></div>
+  </div>
+
+  ${ago>60&&c.jobs?`<div class="warn-box">Inactive for ${ago} days. Consider a re-engagement outreach.</div>`:""}
+  ${c.avgSatisfaction!=null&&c.avgSatisfaction<3.5?`<div class="warn-box">Customer satisfaction below target (${c.avgSatisfaction} / 5). Review recent jobs and supplier performance.</div>`:""}
+  ${!c.jobs&&(c.auditRecs||[]).length?`<div class="warn-box">Audit completed but no jobs placed yet — ${(c.auditRecs||[]).length} recommendation${(c.auditRecs||[]).length>1?"s are":" is"} ready to convert to procurement.</div>`:""}
+
+  ${catEntries.length?`<div class="panel stack">
+    <h2>Spend by category</h2>
+    ${catEntries.map(([cat,val])=>{
+      const pct=Math.round(val/totalCatSpend*100);
+      return`<div>
+        <div class="row spread" style="margin-bottom:4px"><span class="small">${esc(cat)}</span><span class="small muted">${gbp(val)} · ${pct}%</span></div>
+        <div class="cbar"><i style="width:${pct}%;background:var(--acc)"></i></div>
+      </div>`;
+    }).join("")}
+  </div>`:""}
+
+  ${(c.auditRecs||[]).length?`<div class="panel stack">
+    <h2>Outstanding audit recommendations</h2>
+    <p class="muted small">Recommendations from the business health audit not yet actioned via procurement.</p>
+    <div>${(c.auditRecs||[]).map(r=>`<div class="doc-row">
+      <div class="doc-status-dot dot-amber"></div>
+      <div class="doc-info"><div class="doc-name">${esc(r)}</div></div>
+      <div><span class="pill pill-amber">Pending</span></div>
+    </div>`).join("")}</div>
+    <p class="small muted" style="margin-top:8px">Each recommendation is a potential procurement job — an opportunity to grow this account.</p>
+  </div>`:""}
+
+  <div class="panel stack">
+    <h2>Activity summary</h2>
+    <div class="tw"><table><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>
+      <tr><td>Change requests raised</td><td>${c.changeRequests}</td></tr>
+      <tr><td>Rework requests</td><td>${c.reworkJobs>0?`<span class="pill pill-amber">${c.reworkJobs} job(s)</span>`:"None"}</td></tr>
+      <tr><td>Suppliers used</td><td>${(c.suppliers||[]).length}</td></tr>
+      <tr><td>Route to SMB</td><td>${esc(c.route)}</td></tr>
+      <tr><td>Member since</td><td>${fdate(c.joined)||"—"}</td></tr>
+    </tbody></table></div>
+  </div>
+</div>`;
+}
+
+/* ── Supplier portal (self-service) ── */
+function renderPortal(){
+  const sup=S.suppliers.find(s=>s.id===S.suppId);
+  if(!sup) return`<div class="empty"><div style="font-size:40px;margin-bottom:16px">🔗</div><h2>Supplier portal</h2><p class="muted" style="margin-top:8px;max-width:400px;margin-left:auto;margin-right:auto">This link is specific to your supplier account. If you received it in an email from SMB, please check the link matches your company name.</p></div>`;
+  const score=calcScore(sup);const st=overallStatus(sup);
+  const reqs=getRequirements(sup.categories||[]);
+  const docs=sup.docs||{};
+  const makeUploadRow=(docId,label,desc,type,required)=>{
+    const d=docs[docId]||{};const st2=statusOf(d);
+    const isFile=type==="policy"||type==="insurance";
+    const isConf=type==="confirmation";
+    const isNum=type==="reg_number";
+    const isConfirmed=st2==="confirmed"||st2==="verified";
+    return`<div class="doc-row">
+      <div class="doc-status-dot ${statusDot(st2)}"></div>
+      <div class="doc-info">
+        <div class="doc-name">${esc(label)} ${required?`<span style="color:var(--bad);font-size:11px">Required</span>`:`<span class="small muted">Optional</span>`}</div>
+        <div class="doc-meta">${esc(desc||"")}${d.fileName?` · ${esc(d.fileName)}`:""}${d.value?` · ${esc(d.value)}`:""}${d.expiry?` · `+expiryBadge(d.expiry):""}</div>
+        <div class="small" style="margin-top:4px;color:${st2==="pending"?"var(--warn)":st2==="verified"||st2==="confirmed"?"var(--acc)":st2==="rejected"?"var(--bad)":"var(--muted)"}">${esc(statusLabel(st2))}${st2==="rejected"?" — please re-upload":""}</div>
+      </div>
+      <div class="doc-actions" style="flex-direction:column;align-items:flex-start;gap:6px">
+        ${isFile&&st2!=="verified"?`<label class="btn sml pri upload-label" data-uid="${esc(docId)}" style="cursor:pointer">${S.uploadBusy?"Uploading…":"Upload PDF"}
+          <input type="file" class="sr" accept=".pdf,.jpg,.jpeg,.png" data-upload="${esc(docId)}" data-sid="${esc(sup.id)}" ${S.uploadBusy?"disabled":""}></label>`:""}
+        ${isFile&&d.url?`<a class="btn sml ghost" href="${esc("/_blob/"+d.assetId)}" target="_blank" rel="noopener">View uploaded</a>`:""}
+        ${isNum&&st2!=="verified"?`<div class="row" style="gap:6px"><input id="regnum-${esc(docId)}" class="f-inp" style="max-width:200px;min-height:36px;padding:6px 10px;font-size:13px" placeholder="Enter number…" value="${esc(d.value||"")}"><button class="btn sml pri" data-save-num="${esc(docId)}" data-sid="${esc(sup.id)}">Save</button></div>`:""}
+        ${isConf?`<label class="conf-row ${isConfirmed?"checked":""}" style="margin-top:4px;max-width:480px"><input type="checkbox" data-confirm="${esc(docId)}" data-sid="${esc(sup.id)}" ${isConfirmed?"checked":""} style="accent-color:var(--acc)"><span class="conf-label">${esc(label==="SMB Supplier Code of Conduct"?"I confirm I have read, understood and agree to the SMB Supplier Code of Conduct, data-sharing terms and GDPR obligations.":"I confirm compliance with the above requirement.")}</span></label>`:""}
+      </div>
+    </div>`;
+  };
+  return`<div class="stack" style="max-width:860px;margin:0 auto">
+  <div class="panel" style="background:var(--ink);color:#F9FAFB;border:0">
+    <div class="row spread" style="flex-wrap:wrap;gap:12px">
+      <div>
+        <div class="small" style="opacity:.7;margin-bottom:4px">Supplier compliance portal</div>
+        <h1 style="color:#F9FAFB;font-size:24px">${esc(sup.name)}</h1>
+        <p style="font-size:13px;opacity:.7;margin-top:4px">${esc((sup.categories||[]).join(" · "))}</p>
+      </div>
+      <div style="text-align:right">
+        <div class="ring ${scoreClass(score)}" style="border-color:${score>=90?"#4ADE80":score>=70?"#FCD34D":"#F87171"};color:${score>=90?"#4ADE80":score>=70?"#FCD34D":"#F87171"};width:72px;height:72px;font-size:24px">${score}</div>
+        <div style="font-size:11px;opacity:.7;margin-top:4px;text-align:center">/ 100</div>
+      </div>
+    </div>
+  </div>
+
+  ${score<90?`<div class="warn-box">Your compliance score is ${score}/100. Please complete the items below to remain on the SMB approved supplier panel. Suppliers below 90% cannot receive new job enquiries.</div>`:score===100?`<div class="ok">✓ Fully compliant. Thank you — no action required.</div>`:`<div class="ok">Score ${score}/100 — almost there. Complete the remaining items below.</div>`}
+
+  <section class="panel stack" aria-label="Insurance documents">
+    <h2>Insurance certificates</h2>
+    <p class="muted small">Upload your current certificates as PDF. SMB will verify each one. Documents are stored securely.</p>
+    ${reqs.ins.map(r=>makeUploadRow(r.id,r.label+` (min ${gbp(r.minCover)})`,r.minCover?`Cover must be at least ${gbp(r.minCover)}.`:"","insurance",r.required)).join("")}
+  </section>
+
+  ${reqs.regs.length?`<section class="panel stack" aria-label="Professional registrations">
+    <h2>Professional body registrations</h2>
+    <p class="muted small">Enter your registration or membership number. SMB will verify directly with the relevant body.</p>
+    ${reqs.regs.map(r=>makeUploadRow(r.id,r.label,"","reg_number",r.required)).join("")}
+  </section>`:""}
+
+  <section class="panel stack" aria-label="GDPR and policies">
+    <h2>GDPR &amp; compliance policies</h2>
+    <p class="muted small">Upload your GDPR policy and confirm acceptance of SMB's requirements. This protects you and your clients.</p>
+    ${UNIVERSAL_DOCS.map(r=>makeUploadRow(r.id,r.label,r.desc,r.type,r.required)).join("")}
+  </section>
+
+  <div class="panel">
+    <h3 style="margin-bottom:8px">Need help?</h3>
+    <p class="small muted">If you have questions about the requirements or need to request an extension, contact your SMB account manager or talk to our AI advisor.</p>
+    <div class="row" style="margin-top:12px">
+      <a class="btn sml pri" href="https://aicallagent.ai" target="_blank" rel="noopener">📞 Talk to SMB</a>
+      <a class="btn sml ghost" href="mailto:compliance@startmybusiness.com">📧 Email compliance team</a>
+    </div>
+  </div>
+</div>`;}
+
+/* ─── bind ─── */
+function bindDash(){
+  document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>{S.suppId=b.dataset.open;S.view="staff-sup";render();window.scrollTo(0,0);}));
+  document.querySelectorAll("[data-add-sup]").forEach(b=>b.addEventListener("click",()=>{const p=document.getElementById("add-sup-panel");if(p)p.style.display=p.style.display==="none"?"block":"none";}));
+  document.getElementById("ns-save")?.addEventListener("click",async()=>{
+    const name=document.getElementById("ns-name")?.value.trim();
+    const email=document.getElementById("ns-email")?.value.trim();
+    const cats=[...document.querySelectorAll(".ns-cat:checked")].map(c=>c.value);
+    if(!name||!cats.length){toast("Add a name and at least one category.");return;}
+    const id="s-"+Date.now().toString(36);
+    await saveSupplier({id,name,categories:cats,contact:{email},docs:{},auditLog:[{at:new Date().toISOString(),actor:"SMB Staff",action:"Supplier added to approved panel"}],kpis:{},jobs:0,approved:true,createdAt:new Date().toISOString()});
+    toast("Supplier added. Send them their portal link.");render();
+  });
+  document.getElementById("srch")?.addEventListener("input",e=>{S.search=e.target.value;render();});
+  document.getElementById("f-status")?.addEventListener("change",e=>{S.filterStatus=e.target.value;render();});
+  document.getElementById("f-tier")?.addEventListener("change",e=>{S.filterTier=e.target.value;render();});
+  document.querySelectorAll("[data-dash-tab]").forEach(b=>b.addEventListener("click",()=>{S.dashTab=b.dataset.dashTab;render();}));
+  document.getElementById("cust-srch")?.addEventListener("input",e=>{S.custSearch=e.target.value;render();});
+  document.querySelectorAll("[data-open-cust]").forEach(b=>b.addEventListener("click",()=>{S.custId=b.dataset.openCust;S.view="staff-cust";render();window.scrollTo(0,0);}));
+  // Customer column filters
+  document.querySelectorAll("[data-cf]").forEach(el=>el.addEventListener("change",()=>{
+    if(!S.custFilters)S.custFilters={};
+    S.custFilters[el.dataset.cf]=el.value;
+    if(el.dataset.cf==="lastActiveSort"&&el.value!=="range"){S.custFilters.lastActiveFrom="";S.custFilters.lastActiveTo="";}
+    render();
+  }));
+  document.querySelectorAll("[data-qs-filter]").forEach(b=>b.addEventListener("click",()=>{
+    if(!S.custFilters)S.custFilters={};
+    S.custFilters.quickFilter=S.custFilters.quickFilter===b.dataset.qsFilter?null:b.dataset.qsFilter;
+    render();
+  }));
+  document.querySelector("[data-cf-clear]")?.addEventListener("click",()=>{if(S.custFilters)S.custFilters.quickFilter=null;render();});
+  document.getElementById("cf-la-from")?.addEventListener("change",e=>{if(!S.custFilters)S.custFilters={};S.custFilters.lastActiveFrom=e.target.value;render();});
+  document.getElementById("cf-la-to")?.addEventListener("change",e=>{if(!S.custFilters)S.custFilters={};S.custFilters.lastActiveTo=e.target.value;render();});
+  // Supplier stat tile quick filters
+  document.querySelectorAll("[data-sup-filter]").forEach(b=>b.addEventListener("click",()=>{S.supplierQuickFilter=S.supplierQuickFilter===b.dataset.supFilter?null:b.dataset.supFilter;render();}));
+  document.querySelector("[data-sup-filter-clear]")?.addEventListener("click",()=>{S.supplierQuickFilter=null;render();});
+  // Supplier column filters
+  document.querySelectorAll("[data-scf]").forEach(el=>el.addEventListener("change",()=>{
+    const k=el.dataset.scf;
+    if(k==="filterStatus")S.filterStatus=el.value;
+    else if(k==="filterTier")S.filterTier=el.value;
+    else{if(!S.supplierColFilters)S.supplierColFilters={};S.supplierColFilters[k]=el.value;if(k==="lastReviewedSort"&&el.value!=="range"){S.supplierColFilters.lastReviewedFrom="";S.supplierColFilters.lastReviewedTo="";}}
+    render();
+  }));
+  document.getElementById("scf-lr-from")?.addEventListener("change",e=>{if(!S.supplierColFilters)S.supplierColFilters={};S.supplierColFilters.lastReviewedFrom=e.target.value;render();});
+  document.getElementById("scf-lr-to")?.addEventListener("change",e=>{if(!S.supplierColFilters)S.supplierColFilters={};S.supplierColFilters.lastReviewedTo=e.target.value;render();});
+}
+function bindSupDetail(){
+  const sup=S.suppliers.find(s=>s.id===S.suppId);if(!sup)return;
+  document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{S.activeTab[S.suppId]=b.dataset.tab;render();}));
+  document.querySelectorAll("[data-verify]").forEach(b=>b.addEventListener("click",()=>{
+    const id=b.dataset.verify;const expEl=document.getElementById("exp-"+id);
+    verifyDoc(S.suppId,id,expEl?.value||null);
+  }));
+  document.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",()=>rejectDoc(S.suppId,b.dataset.reject)));
+  document.querySelectorAll("[data-add-note]").forEach(b=>b.addEventListener("click",()=>{const p=document.getElementById("note-panel");if(p)p.style.display=p.style.display==="none"?"block":"none";}));
+  document.getElementById("note-save")?.addEventListener("click",async()=>{
+    const t=document.getElementById("note-txt")?.value.trim();if(!t)return;
+    await addNote(S.suppId,t);document.getElementById("note-txt").value="";document.getElementById("note-panel").style.display="none";toast("Note saved.");
+  });
+  document.querySelector("[data-portal-link]")?.addEventListener("click",()=>{
+    const url=location.href.replace(/#.*/,"")+"#supplier/"+encodeURIComponent(S.suppId);
+    navigator.clipboard.writeText(url).then(()=>toast("Portal link copied to clipboard.")).catch(()=>toast("Portal link: "+url));
+  });
+}
+function bindPortal(){
+  // file uploads
+  document.querySelectorAll("input[data-upload]").forEach(inp=>inp.addEventListener("change",async e=>{
+    const f=e.target.files[0];if(!f)return;
+    await uploadDoc(inp.dataset.sid,inp.dataset.upload,f);
+    e.target.value="";
+  }));
+  // reg numbers
+  document.querySelectorAll("[data-save-num]").forEach(b=>b.addEventListener("click",async()=>{
+    const id=b.dataset.saveNum,sid=b.dataset.sid;
+    const val=document.getElementById("regnum-"+id)?.value.trim();
+    if(!val){toast("Enter a registration number first.");return;}
+    await saveNumberField(sid,id,val);
+  }));
+  // confirmations
+  document.querySelectorAll("input[data-confirm]").forEach(inp=>inp.addEventListener("change",async()=>{
+    await confirmPolicy(inp.dataset.sid,inp.dataset.confirm,inp.checked);
+    inp.closest(".conf-row")?.classList.toggle("checked",inp.checked);
+  }));
+  // drag-over styling
+  document.querySelectorAll(".upload-label").forEach(lbl=>{
+    lbl.addEventListener("dragover",e=>{e.preventDefault();lbl.classList.add("drag");});
+    lbl.addEventListener("dragleave",()=>lbl.classList.remove("drag"));
+    lbl.addEventListener("drop",async e=>{e.preventDefault();lbl.classList.remove("drag");const f=e.dataTransfer.files[0];if(f){const id=lbl.dataset.uid,sid=S.suppId;await uploadDoc(sid,id,f);}});
+  });
+}
+
+window.addEventListener("hashchange",()=>{
+  const h=location.hash;
+  if(h.startsWith("#supplier/")){S.view="supplier-portal";S.suppId=decodeURIComponent(h.slice(10));}
+  else{S.view="staff-dash";}
+  render();window.scrollTo(0,0);
+});
+
+initCaps();
+})();
+</script>
+</body>
+</html>
