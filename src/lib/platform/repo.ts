@@ -2,6 +2,7 @@ import "server-only";
 import { isDemoMode } from "@/lib/env";
 import { demoSupplierList } from "@/lib/procurement/demo-store";
 import type { Supplier } from "@/lib/procurement/domain";
+import { toSupplier } from "@/lib/procurement/repo";
 import type { Session } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { demoEvents, demoLog } from "./demo-events";
@@ -40,29 +41,13 @@ export async function getPlatformRepo(session: Session): Promise<PlatformRepo> {
 // Supabase
 // ---------------------------------------------------------------------------
 type Row = Record<string, unknown>;
-const num = (v: unknown) => (v == null ? null : Number(v));
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
   return res.data;
 }
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
 
-const toPanelEntry = (r: Row): PanelEntry => ({
-  id: r.id as string,
-  orgId: (r.org_id as string) ?? null,
-  name: r.name as string,
-  categories: (r.categories as string[]) ?? [],
-  quality: num(r.quality),
-  onTimePct: num(r.on_time_pct),
-  csat: num(r.csat),
-  jobs: Number(r.jobs ?? 0),
-  typicalDays: num(r.typical_days),
-  priceBand: (r.price_band as string) ?? null,
-  location: (r.location as string) ?? null,
-  notes: (r.notes as string) ?? null,
-  regulatedBy: (r.regulated_by as string) ?? null,
-  approved: Boolean(r.approved),
-});
+const toPanelEntry = (r: Row): PanelEntry => ({ ...toSupplier(r), orgId: (r.org_id as string) ?? null });
 
 async function supabaseRepo(session: Session): Promise<PlatformRepo> {
   const db = await createClient();

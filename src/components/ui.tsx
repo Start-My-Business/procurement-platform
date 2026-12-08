@@ -151,3 +151,71 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
     </div>
   );
 }
+
+/** Where a request is up to (procurement.html tracker). */
+export function Tracker({ steps, index }: { steps: string[]; index: number }) {
+  return (
+    <ol aria-label="Stage" className="grid gap-1.5 text-[13px]" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+      {steps.map((s, i) => (
+        <li
+          key={s}
+          aria-current={i === index ? "step" : undefined}
+          className={cx(
+            "rounded-lg border-t-4 px-2 pt-1.5",
+            i < index ? "border-good text-good" : i === index ? "border-char font-semibold text-ink" : "border-line text-muted"
+          )}
+        >
+          {i < index && <span className="sr-only">Done: </span>}
+          {s}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** A checkbox in a bordered panel, for confirmations such as accepting terms. */
+export function CheckboxPanel({ name, children, required, defaultChecked }: { name: string; children: ReactNode; required?: boolean; defaultChecked?: boolean }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-bg px-4 py-3 text-sm has-[:checked]:border-char has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus">
+      <input type="checkbox" name={name} value="yes" required={required} defaultChecked={defaultChecked} className="mt-0.5 size-4 shrink-0 accent-[var(--char)]" />
+      <span>{children}</span>
+    </label>
+  );
+}
+
+/** A radio choice with a title and a line of explanation. */
+export function RadioCard({ name, value, title, children, required, defaultChecked }: { name: string; value: string; title: string; children?: ReactNode; required?: boolean; defaultChecked?: boolean }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-bg px-4 py-3 text-sm has-[:checked]:border-char has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus">
+      <input type="radio" name={name} value={value} required={required} defaultChecked={defaultChecked} className="mt-0.5 size-4 shrink-0 accent-[var(--char)]" />
+      <span>
+        <b className="block">{title}</b>
+        {children && <span className="text-[12.5px] text-muted">{children}</span>}
+      </span>
+    </label>
+  );
+}
+
+/** A bulleted list with a small heading; renders nothing when empty. */
+export function List({ title, items }: { title: string; items: string[] }) {
+  if (!items.length) return null;
+  return (
+    <div>
+      <h3 className="mb-1 text-[13px] font-semibold">{title}</h3>
+      <ul className="list-disc space-y-0.5 pl-5 text-sm">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
+    </div>
+  );
+}
+
+/** A disclosure for forms that are only needed sometimes (return a milestone, raise a change). */
+export function Disclosure({ summary, children, open }: { summary: ReactNode; children: ReactNode; open?: boolean }) {
+  return (
+    <details open={open} className="group rounded-xl border border-line">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+        <span aria-hidden className="text-muted transition-transform group-open:rotate-90">›</span>
+        {summary}
+      </summary>
+      <div className="border-t border-line p-4">{children}</div>
+    </details>
+  );
+}

@@ -43,7 +43,7 @@ export function addDemoSupplierApplicant(p: { businessName: string; email: strin
   demoState().orgs.push(org);
   demoSupplierList().push({
     id: supplierId, name: p.businessName, categories: p.categories, quality: null, onTimePct: null, csat: null, jobs: 0,
-    typicalDays: null, priceBand: null, location: null, notes: null, regulatedBy: null, approved: false,
+    typicalDays: null, priceBand: null, location: null, notes: null, regulatedBy: null, approved: false, kpiTime: null, kpiQuality: null, kpiCost: null,
   });
   const persona: DemoPersona = { id: `applicant-${n}`, label: `New supplier: ${p.businessName}`, userId: `demo-applicant-${n}`, email: p.email, orgId: org.id, role: "owner" };
   demoState().personas.push(persona);

@@ -4,8 +4,8 @@ Where the build is up to. Each phase ends with: `npm run check` and `npm run bui
 rules have unit tests, new tables have RLS tests, the flow has been clicked through, and this
 file is updated. Then the phase stops for review. Open questions are in `docs/DECISIONS.md`.
 
-**Current status:** Phase 0 built and verified in demo mode; **not verified with real sign-in**
-(waiting for the Supabase project). Stopped for review. (8 Dec 2026)
+**Current status:** Phase 1 built and verified in demo mode; stopped for review. Phases 0 and 1
+are **not verified with real sign-in** (waiting for the Supabase project). (8 Dec 2026)
 
 ## Before Phase 0 (already in the repo)
 - [x] Next.js 16 app with Supabase sign-in by emailed link, and demo mode
@@ -70,20 +70,71 @@ supplier and staff each land in their own portal and see only their own data.
   `<Suspense>`.
 
 ## Phase 1: Procurement, complete
-Status: not started
+Status: **built, waiting for review. Not verified with real sign-in.** Decisions P1-1 to P1-16
+and conflicts C11 to C13 are in `docs/DECISIONS.md`.
 
-- [ ] Paths A (pre-scoped package), B (customise scope) and C (custom scope)
-- [ ] Standard packages managed by suppliers, with SMB-confirmed prices and a "sample price" label
-- [ ] RFQs with quote deadline and scope attached; suppliers notified
-- [ ] Supplier quotes with T&Cs snapshots; AI T&C comparison
-- [ ] TCQS scorecard; markup applied automatically; customers never see supplier price or markup
-- [ ] Award; T&C and engagement-letter acceptance before work starts
-- [ ] Supplier-marked milestones with customer review; returns (supplier error vs client change)
-- [ ] Change control in both directions
-- [ ] Sign-off; Time, Cost and Quality ratings; satisfaction from the sign-off form; KPI update
+- [x] Path A (pre-scoped package): order at the pre-agreed price, supplier assigned straight away
+- [x] Path B (customise scope): the unchanged scope offers "Order at £X" or "Get quotes anyway";
+      a changed scope goes to suppliers with "Changes from the standard scope"
+- [x] Path C (custom scope): brief → scope drafted by Claude (or a template without it) → matched
+      suppliers → RFQ
+- [x] Standard packages managed by suppliers; staff confirm the price; "Sample price" until then;
+      a price change needs confirming again
+- [x] RFQs with quote deadline, scope and message; suppliers emailed and see them in their portal;
+      late quotes allowed but marked late
+- [x] Supplier quotes in their own prices, with a live "customer sees £X" preview; quotes carry
+      the supplier's current terms (and engagement letter for regulated services) as a snapshot
+- [x] Terms of business and engagement letters as typed text or PDF, versioned, never edited;
+      side-by-side comparison, plus Claude's comparison when connected
+- [x] TCQS scorecard in customer prices; "Ask Claude which to pick" with a fallback from the scores
+- [x] Markup applied automatically (supplier rule, then service rule, then the 15% placeholder);
+      staff manage rules; customers never see supplier prices or the markup
+- [x] Award and package orders need the terms (and engagement letter) accepted; the exact wording
+      and versions are recorded
+- [x] Supplier marks milestones complete; customer accepts or returns them as supplier error
+      (counts against Quality) or new client requirement (no penalty)
+- [x] Change control both ways, each side in its own prices; agreed changes update the price and
+      finish date and keep the originals
+- [x] Sign-off once every milestone is accepted; Time, Cost and Quality rated 1–5; satisfaction is
+      their mean; on time is measured; supplier KPIs update (Supplier Code section 10)
+- [x] Supplier portal: overview with alerts and KPI snapshot, quotes, jobs, packages, fee and terms
+- [x] Staff console: requests with both prices and the fee, package confirmation, markup rules
+- [x] Emails to the other side at each step (staff outbox in demo mode)
+- [ ] **Verified with real sign-in** on a Supabase project (customer and supplier separately)
 
 **Done when:** every box and branch in the procurement band of `platform-workflows.html` can be
 walked through end to end, with the customer and the supplier each logged in separately.
+
+### Verification (8 Dec 2026)
+- `npm run check`: type-check, lint and 120 tests pass: 74 database tests (34 security, 40
+  procurement) and 46 unit tests (procurement rules, KPIs, supplier portal).
+- `npm run build`: passes.
+- Database tests (PGlite, all migrations + seed): customers can't read supplier prices, quote
+  pricing, job pricing or markup rules, and can't write to any procurement table directly; each
+  path end to end (package order, customised and unchanged scopes, custom RFQ); terms and
+  engagement-letter acceptance enforced and recorded; late quotes; milestone submit, accept and
+  both kinds of return; change requests both ways with price conversion; sign-off only when every
+  milestone is accepted; KPI recalculation; staff-only package confirmation and markup rules;
+  suppliers see only their own RFQs and jobs; signed-out visitors see nothing.
+- Browser walk-through against the production build in demo mode (34 steps, all pass, no console
+  or server errors), with the customer, the supplier and staff each in a separate browser
+  profile: every path above; ordering without accepting terms is refused by the server; packages
+  from a supplier with no terms and with an engagement letter; decline, cancel and "not
+  selected"; both Claude fallbacks; accept, return as supplier error, return an accepted
+  milestone as a client change; a customer change rejected and a supplier change approved, each
+  shown in the right prices; sign-off and the KPI update; staff confirming a package, adding a
+  markup rule (customer price changes, supplier is told); supplier adding and repricing a
+  package; typed and PDF terms (a fake PDF is refused; the customer can open the real one).
+- Fixed during verification: after a failed submit, React cleared the form, so a customer who
+  forgot to tick the terms had to tick everything again, and a supplier lost their chosen PDF.
+  `ActionForm` now keeps what was entered and clears the form only after a success.
+- Not yet checked: the same walk-through on a hosted Supabase project with real sign-ins, PDF
+  storage there, real emails, and Claude's terms comparison and quote advice with an API key.
+
+### Known behaviour
+- Supplier KPIs keep their seeded (placeholder) figures until the supplier has a real completed
+  job; then they're recalculated from real jobs over the last 12 months.
+- The Cost KPI shows "Not measured yet" until invoicing exists (B3).
 
 ## Phase 2: Supplier portal and compliance
 Status: not started

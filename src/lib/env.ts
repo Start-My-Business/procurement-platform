@@ -2,6 +2,10 @@
 export const env = {
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
   supabaseKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
+  // Server only. Used for one thing: looking up who to email about a request (the other side's
+  // address isn't readable by the person acting). Without it, those emails are skipped.
+  supabaseSecretKey: process.env.SUPABASE_SECRET_KEY ?? "",
+  appUrl: (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, ""),
   anthropicKey: process.env.ANTHROPIC_API_KEY ?? "",
   anthropicModel: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
   resendKey: process.env.RESEND_API_KEY ?? "",

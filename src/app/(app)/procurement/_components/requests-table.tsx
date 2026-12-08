@@ -24,7 +24,7 @@ export function RequestsTable({ requests, suppliers }: { requests: ProcurementRe
               <Link href={`/procurement/requests/${r.id}`} className="font-medium hover:underline">
                 {r.title}
               </Link>
-              <div className="text-[12.5px] text-muted">{r.category}</div>
+              <div className="text-[12.5px] text-muted">{r.category}{r.scopeType === "standard" && " · Standard order"}</div>
             </td>
             <td><Badge tone={st.tone}>{st.label}</Badge></td>
             <td>{ts.label === "—" ? <span className="text-muted">—</span> : <Badge tone={ts.tone}>{ts.label}</Badge>}</td>

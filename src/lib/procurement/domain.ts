@@ -1,5 +1,8 @@
-// Procurement rules, ported from the original Procurement board.
-// Pure functions with no database or UI code, so they're easy to test (see domain.test.ts).
+// Procurement rules, from docs/reference/procurement.html and the procurement band of
+// platform-workflows.html. Pure functions with no database or UI code (see domain.test.ts).
+//
+// Prices: a customer only ever sees customer prices (supplier price + SMB markup). Types that
+// a customer page receives have no supplier price in them at all.
 
 export const SERVICE_GROUPS = [
   { name: "Finance", items: ["Bookkeeping & accounting", "Business banking setup", "Business plans", "Pitch deck", "SEIS & EIS", "Startup funding"] },
@@ -13,7 +16,7 @@ export const CATEGORIES: string[] = SERVICE_GROUPS.flatMap((g) => [...g.items]);
 export const groupOf = (c: string) => SERVICE_GROUPS.find((g) => (g.items as readonly string[]).includes(c))?.name ?? "Other services";
 export const categoryLabel = (c: string) => `${groupOf(c)} · ${c}`;
 
-/** Services where the supplier must be a regulated professional. */
+/** Services where the supplier must be a regulated professional, and which need a letter of engagement. */
 export const REGULATED: Record<string, string> = {
   "Legal assistance & contracts": "Solicitors (SRA regulated)",
   "Trade mark": "Trade mark attorneys",
@@ -22,6 +25,8 @@ export const REGULATED: Record<string, string> = {
   "Startup funding": "Finance advisers (FCA regulated)",
   "Company formation": "Company formation agents",
 };
+/** Must match public.el_required() in the database. */
+export const needsEngagementLetter = (category: string) => category in REGULATED;
 
 export type Criterion = "time" | "cost" | "quality" | "satisfaction";
 export type Weights = Record<Criterion, number>;
@@ -42,13 +47,16 @@ export type Scope = {
 };
 
 export type RequestStatus = "quotes" | "underway" | "completed" | "cancelled";
+export type Party = "customer" | "supplier";
 
 export type Supplier = {
   id: string;
   name: string;
   categories: string[];
+  /** Average quality rating at sign-off, 0–5. */
   quality: number | null;
   onTimePct: number | null;
+  /** Satisfaction: mean of the three sign-off ratings, 0–5. */
   csat: number | null;
   jobs: number;
   typicalDays: number | null;
@@ -57,19 +65,61 @@ export type Supplier = {
   notes: string | null;
   regulatedBy: string | null;
   approved: boolean;
+  /** KPIs from the Supplier Code (section 10), as percentages. Null until measured. */
+  kpiTime: number | null;
+  kpiQuality: number | null;
+  kpiCost: number | null;
 };
 
+/** A quote as the customer sees it: `price` is the customer price. */
 export type Quote = {
   supplierId: string;
   price: number;
   startDate: string; // YYYY-MM-DD
   finishDate: string;
   notes: string | null;
+  submittedAt: string | null;
+  onTime: boolean;
+  termsId: string | null;
+  elId: string | null;
 };
 
-export type Invite = { supplierId: string; status: string; fit: number | null; reason: string | null };
-export type Milestone = { id: string; position: number; label: string; done: boolean };
-export type Rating = { quality: number; satisfaction: number; onTime: boolean; comment?: string };
+export type Invite = { supplierId: string; status: string; fit: number | null; reason: string | null; respondedAt?: string | null };
+
+export type MilestoneStatus = "open" | "submitted" | "accepted" | "returned";
+export type Milestone = {
+  id: string;
+  position: number;
+  label: string;
+  status: MilestoneStatus;
+  note: string | null;
+  submittedAt: string | null;
+  acceptedAt: string | null;
+};
+
+export type ReturnCategory = "supplier_error" | "client_change";
+export type ReturnEvent = { id: string; milestoneId: string | null; milestoneLabel: string; category: ReturnCategory; reason: string; createdAt: string };
+
+export type ChangeStatus = "pending" | "approved" | "rejected";
+/** `newPrice` is in the viewer's own prices: customer prices for customers, supplier prices for suppliers. */
+export type ChangeRequest = {
+  id: string;
+  raisedBy: Party;
+  description: string;
+  newPrice: number | null;
+  newFinish: string | null;
+  status: ChangeStatus;
+  raisedAt: string;
+  respondedAt: string | null;
+};
+
+/** Time, Cost and Quality rated 1–5 at sign-off; satisfaction is their mean; on time is measured. */
+export type Rating = { time: number; cost: number; quality: number; satisfaction: number; onTime: boolean; comment?: string | null };
+
+export type TermsAcceptance = { termsId: string | null; elId: string | null; acceptedAt: string; wording?: string };
+
+/** The standard package a request came from, in customer prices. */
+export type PackageBase = { name: string; summary: string; price: number; deliverables: string[]; acceptance: string[]; sample?: boolean };
 
 export type ProcurementRequest = {
   id: string;
@@ -81,12 +131,18 @@ export type ProcurementRequest = {
   scope: Scope;
   weights: Weights;
   status: RequestStatus;
+  scopeType: "custom" | "standard";
+  packageId: string | null;
+  base: PackageBase | null;
   quoteDeadline: string | null;
   message: string | null;
   awardedTo: string | null;
+  /** Current agreed customer price; moves only with agreed changes. */
   awardedPrice: number | null;
+  baselinePrice: number | null;
   startDate: string | null;
   finishDate: string | null;
+  baselineFinishDate: string | null;
   awardedAt: string | null;
   completedAt: string | null;
   rating: Rating | null;
@@ -94,20 +150,83 @@ export type ProcurementRequest = {
   invites: Invite[];
   quotes: Quote[];
   milestones: Milestone[];
+  returns: ReturnEvent[];
+  changes: ChangeRequest[];
+  termsAcceptance: TermsAcceptance | null;
+};
+
+export type TermsKind = "terms" | "engagement_letter";
+export type Terms = {
+  id: string;
+  supplierId: string;
+  kind: TermsKind;
+  version: string;
+  body: string | null;
+  fileName: string | null;
+  /** True when the terms are a PDF; read it through /files/terms/[id]. */
+  hasFile: boolean;
+  createdAt: string;
+};
+
+/** A standard package as the customer sees it. */
+export type PackageOffer = {
+  id: string;
+  category: string;
+  name: string;
+  summary: string;
+  deliverables: string[];
+  acceptance: string[];
+  turnaroundDays: number;
+  price: number;
+  sample: boolean;
+  supplierId: string;
+  supplierName: string;
+};
+
+/** A standard package as its supplier (or staff) sees it. */
+export type SupplierPackage = Omit<PackageOffer, "price" | "sample" | "supplierName"> & {
+  supplierPrice: number;
+  priceConfirmed: boolean;
+  active: boolean;
 };
 
 // ---------- dates & money ----------
 export const today = () => new Date().toISOString().slice(0, 10);
-export const addDays = (iso: string, d: number) => new Date(Date.parse(iso) + d * 864e5).toISOString().slice(0, 10);
-export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
-export const gbp = (n: number | null | undefined) =>
-  n == null || Number.isNaN(n) ? "—" : "£" + Math.round(n).toLocaleString("en-GB");
+export const addDays = (iso: string, d: number) => new Date(Date.parse(iso.slice(0, 10)) + d * 864e5).toISOString().slice(0, 10);
+export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / 864e5);
+/** £ with thousands separators; pence only when there are some. */
+export const gbp = (n: number | null | undefined) => {
+  if (n == null || Number.isNaN(n)) return "—";
+  const whole = Math.abs(n - Math.round(n)) < 0.005;
+  return "£" + n.toLocaleString("en-GB", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
+};
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const formatDate = (iso: string | null | undefined) => {
   if (!iso) return "—";
   const d = String(iso).slice(0, 10);
   return `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 };
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// ---------- markup (mirrors the database functions; docs/DECISIONS.md P1-1) ----------
+/** The placeholder platform markup, until SMB decides (B1). Staff change it in the console. */
+export const PLACEHOLDER_MARKUP_PCT = 15;
+
+export type MarkupRule = { id: string; supplierId: string | null; category: string | null; percent: number; isPlaceholder: boolean; note: string | null };
+
+/** Supplier rule, then category rule, then the platform fallback. */
+export function markupFor(rules: MarkupRule[], supplierId: string, category: string): number {
+  return (
+    rules.find((r) => r.supplierId === supplierId)?.percent ??
+    rules.find((r) => !r.supplierId && r.category === category)?.percent ??
+    rules.find((r) => !r.supplierId && !r.category)?.percent ??
+    PLACEHOLDER_MARKUP_PCT
+  );
+}
+/** Customer price: supplier price plus markup, to the nearest pound. */
+export const withMarkup = (supplierPrice: number, pct: number) => Math.round(supplierPrice * (1 + pct / 100));
+/** Supplier price behind a customer price, to the penny. */
+export const withoutMarkup = (customerPrice: number, pct: number) => Math.round((customerPrice / (1 + pct / 100)) * 100) / 100;
 
 // ---------- weights ----------
 /** Clamp each weight to 0–100 and fill gaps from the defaults. */
@@ -131,14 +250,22 @@ export function normaliseWeights(w: Weights): Weights {
   };
 }
 
+// ---------- track record ----------
+/** Quality score out of 100: the zero-rework rate once measured, else the rating, else 70. */
+export const qualityScore = (s: Pick<Supplier, "kpiQuality" | "quality"> | undefined) =>
+  s?.kpiQuality ?? (s?.quality != null ? Math.round((s.quality / 5) * 100) : 70);
+/** Satisfaction score out of 100 (3.5 / 5 when unknown, as in procurement.html). */
+export const satisfactionScore = (s: Pick<Supplier, "csat"> | undefined) => Math.round(((s?.csat ?? 3.5) / 5) * 100);
+
 // ---------- scoring ----------
 export type ScoredQuote = Quote & { supplierName: string; scores: Weights; total: number };
 
 /**
  * Score every quote 0–100 on each criterion, then combine using the request's weights.
+ * Uses customer prices only.
  * - cost: cheapest quote scores 100, others relative to it
  * - time: with a needed-by date, lose 10 points per day late; otherwise shortest job scores 100
- * - quality / satisfaction: the supplier's track record out of 5 (3.5 if unknown)
+ * - quality / satisfaction: the supplier's track record on SMB
  */
 export function scoreQuotes(r: Pick<ProcurementRequest, "quotes" | "weights" | "neededBy">, suppliers: Supplier[]): ScoredQuote[] {
   const qs = r.quotes.filter((q) => q.price > 0);
@@ -155,27 +282,48 @@ export function scoreQuotes(r: Pick<ProcurementRequest, "quotes" | "weights" | "
       const time = r.neededBy
         ? Math.max(0, 100 - Math.max(0, daysBetween(r.neededBy, q.finishDate)) * 10)
         : Math.round((minDuration / duration(q)) * 100);
-      const quality = Math.round(((s?.quality ?? 3.5) / 5) * 100);
-      const satisfaction = Math.round(((s?.csat ?? 3.5) / 5) * 100);
+      const quality = qualityScore(s);
+      const satisfaction = satisfactionScore(s);
       const total = Math.round((time * w.time + cost * w.cost + quality * w.quality + satisfaction * w.satisfaction) / 100);
       return { ...q, supplierName: s?.name ?? "Unknown supplier", scores: { time, cost, quality, satisfaction }, total };
     })
     .sort((a, b) => b.total - a.total);
 }
 
+// ---------- standard scope vs custom scope ----------
+const norm = (a: string[]) => a.map((x) => x.trim().toLowerCase());
+export type ScopeDiff = { added: string[]; removed: string[]; acceptanceChanged: boolean };
+
+/** What changed from the standard package (procurement.html diffList). */
+export function scopeDiff(base: Pick<PackageBase, "deliverables" | "acceptance">, scope: Pick<Scope, "deliverables" | "acceptance">): ScopeDiff {
+  const b = norm(base.deliverables);
+  const n = norm(scope.deliverables);
+  return {
+    added: scope.deliverables.filter((_, i) => !b.includes(n[i])),
+    removed: base.deliverables.filter((_, i) => !n.includes(b[i])),
+    acceptanceChanged: JSON.stringify(norm(base.acceptance)) !== JSON.stringify(norm(scope.acceptance)),
+  };
+}
+export const isUnchanged = (d: ScopeDiff) => !d.added.length && !d.removed.length && !d.acceptanceChanged;
+
 // ---------- status ----------
 export type Tone = "neutral" | "good" | "warn" | "bad";
 
-export function stage(r: ProcurementRequest): { label: string; tone: Tone; index: number } {
+export function stage(r: Pick<ProcurementRequest, "status" | "quotes" | "scopeType">): { label: string; tone: Tone; index: number } {
   if (r.status === "cancelled") return { label: "Cancelled", tone: "neutral", index: -1 };
-  if (r.status === "completed") return { label: "Completed", tone: "good", index: 3 };
-  if (r.status === "underway") return { label: "Underway", tone: "good", index: 2 };
+  const std = r.scopeType === "standard";
+  if (r.status === "completed") return { label: "Completed", tone: "good", index: std ? 2 : 3 };
+  if (r.status === "underway") return { label: "Underway", tone: "good", index: std ? 1 : 2 };
   const n = r.quotes.length;
   if (n > 0) return { label: `${n} quote${n > 1 ? "s" : ""} in`, tone: "warn", index: 1 };
   return { label: "Awaiting quotes", tone: "neutral", index: 0 };
 }
 
-export function timeStatus(r: ProcurementRequest, now = today()): { label: string; tone: Tone } {
+/** The steps in the request page tracker: three for a standard order, four for quotes. */
+export const trackerSteps = (scopeType: ProcurementRequest["scopeType"]) =>
+  scopeType === "standard" ? ["Ordered", "Underway", "Completed"] : ["Quotes requested", "Comparing", "Underway", "Completed"];
+
+export function timeStatus(r: Pick<ProcurementRequest, "status" | "rating" | "finishDate" | "neededBy" | "quoteDeadline" | "quotes">, now = today()): { label: string; tone: Tone } {
   if (r.status === "completed") return r.rating?.onTime === false ? { label: "Late", tone: "bad" } : { label: "On time", tone: "good" };
   if (r.status === "underway") {
     if (r.finishDate && now > r.finishDate) return { label: "Overdue", tone: "bad" };
@@ -187,6 +335,72 @@ export function timeStatus(r: ProcurementRequest, now = today()): { label: strin
   return { label: "—", tone: "neutral" };
 }
 
+// ---------- milestones ----------
+export const MILESTONE_LABEL: Record<MilestoneStatus, { label: string; tone: Tone }> = {
+  open: { label: "In progress", tone: "neutral" },
+  submitted: { label: "Ready for review", tone: "warn" },
+  accepted: { label: "Accepted", tone: "good" },
+  returned: { label: "Returned", tone: "bad" },
+};
+/** The supplier can mark a milestone complete when it's with them. */
+export const canSubmitMilestone = (m: Milestone) => m.status === "open" || m.status === "returned";
+/** The customer can return a milestone the supplier has marked complete, even after accepting it. */
+export const canReturnMilestone = (m: Milestone) => m.status === "submitted" || m.status === "accepted";
+export const allAccepted = (ms: Milestone[]) => ms.every((m) => m.status === "accepted");
+export const reworkCount = (returns: ReturnEvent[], milestoneId?: string) =>
+  returns.filter((e) => e.category === "supplier_error" && (milestoneId == null || e.milestoneId === milestoneId)).length;
+export const clientChangeCount = (returns: ReturnEvent[], milestoneId: string) =>
+  returns.filter((e) => e.category === "client_change" && e.milestoneId === milestoneId).length;
+
+// ---------- change control ----------
+export const pendingChanges = (changes: ChangeRequest[], raisedBy: Party) => changes.filter((c) => c.status === "pending" && c.raisedBy === raisedBy);
+export const CHANGE_STATUS_LABEL: Record<ChangeStatus, { label: string; tone: Tone }> = {
+  pending: { label: "Pending", tone: "warn" },
+  approved: { label: "Agreed", tone: "good" },
+  rejected: { label: "Rejected", tone: "bad" },
+};
+
+/** Convert a price proposed by one side into the other side's prices (P1-10). */
+export function convertChangePrice(price: number, from: Party, markupPct: number) {
+  return from === "customer"
+    ? { customerPrice: Math.round(price * 100) / 100, supplierPrice: withoutMarkup(price, markupPct) }
+    : { customerPrice: withMarkup(price, markupPct), supplierPrice: Math.round(price * 100) / 100 };
+}
+
+// ---------- sign-off ----------
+/** Satisfaction is the mean of the three ratings; on time is measured against the agreed finish date. */
+export function signOffRating(scores: { time: number; cost: number; quality: number }, finishDate: string | null, now = today(), comment?: string | null): Rating {
+  return {
+    ...scores,
+    satisfaction: Math.round(((scores.time + scores.cost + scores.quality) / 3) * 10) / 10,
+    onTime: !finishDate || now <= finishDate,
+    comment: comment?.trim() || null,
+  };
+}
+
+// ---------- terms acceptance (wording must match public.record_acceptance) ----------
+export const termsWording = (version: string) => `I confirm I have read and accept the supplier's terms of business (v${version})`;
+export const engagementWording = (version: string) => `I acknowledge receipt of this letter of engagement (v${version}) and agree to its terms`;
+
+/** Without Claude: a plain side-by-side of what came with each quote. */
+export type TermsSummary = { supplierId: string; supplierName: string; terms: Terms | null; el: Terms | null; elMissing: boolean };
+export function termsSideBySide(
+  quotes: Pick<Quote, "supplierId" | "termsId" | "elId">[],
+  terms: Terms[],
+  suppliers: Pick<Supplier, "id" | "name">[],
+  category: string
+): TermsSummary[] {
+  const byId = (id: string | null) => (id ? (terms.find((t) => t.id === id) ?? null) : null);
+  return quotes.map((q) => ({
+    supplierId: q.supplierId,
+    supplierName: suppliers.find((s) => s.id === q.supplierId)?.name ?? "Unknown supplier",
+    terms: byId(q.termsId),
+    el: byId(q.elId),
+    elMissing: needsEngagementLetter(category) && !q.elId,
+  }));
+}
+
+// ---------- dashboard ----------
 export type Metrics = {
   live: number;
   onTime: number;
@@ -215,16 +429,22 @@ export function metrics(requests: ProcurementRequest[], now = today()): Metrics 
   };
 }
 
-export type Todo = { requestId: string; title: string; text: string; action: string };
+export type Todo = { requestId: string; title: string; text: string; action: string; tone: Tone };
 
+/** The customer's to-do list on the procurement dashboard. */
 export function todos(requests: ProcurementRequest[], now = today()): Todo[] {
   const out: Todo[] = [];
+  const add = (r: ProcurementRequest, text: string, action: string, tone: Tone = "warn") => out.push({ requestId: r.id, title: r.title, text, action, tone });
   for (const r of requests) {
-    if (r.status === "quotes" && r.quotes.length > 0) out.push({ requestId: r.id, title: r.title, text: "Quotes are in: compare and award", action: "Compare" });
-    else if (r.status === "quotes" && r.quoteDeadline && now > r.quoteDeadline)
-      out.push({ requestId: r.id, title: r.title, text: "Quote deadline passed with no quotes", action: "Check" });
-    if (r.status === "underway" && r.finishDate && now > r.finishDate) out.push({ requestId: r.id, title: r.title, text: "Past the agreed finish date", action: "Check" });
-    if (r.status === "completed" && !r.rating) out.push({ requestId: r.id, title: r.title, text: "Rate the finished work", action: "Rate" });
+    if (r.status === "quotes" && r.quotes.length > 0) add(r, `Compare ${plural(r.quotes.length, "quote")}`, "Compare");
+    else if (r.status === "quotes" && r.quoteDeadline && now > r.quoteDeadline) add(r, "Quote deadline passed with no quotes", "Check");
+    if (r.status !== "underway") continue;
+    const supChanges = pendingChanges(r.changes, "supplier").length;
+    if (supChanges) add(r, "Change request from the supplier: your decision needed", "Decide", "bad");
+    const toReview = r.milestones.filter((m) => m.status === "submitted").length;
+    if (toReview) add(r, `${plural(toReview, "milestone")} ready for review`, "Review");
+    if (r.milestones.length && allAccepted(r.milestones)) add(r, "All milestones accepted: sign off and rate", "Sign off", "good");
+    if (r.finishDate && now > r.finishDate) add(r, "Past the agreed finish date", "Check", "bad");
   }
   return out;
 }
@@ -237,7 +457,7 @@ export function rankSuppliers(category: string, suppliers: Supplier[]): Match[] 
     .filter((s) => s.approved && s.categories.includes(category))
     .map((s) => ({
       supplierId: s.id,
-      fit: Math.round(((s.quality ?? 3.5) / 5) * 40 + ((s.onTimePct ?? 80) / 100) * 30 + ((s.csat ?? 3.5) / 5) * 30),
+      fit: Math.round((qualityScore(s) / 100) * 40 + ((s.kpiTime ?? s.onTimePct ?? 80) / 100) * 30 + (satisfactionScore(s) / 100) * 30),
       reason: `Covers ${category}; ranked on quality, on-time record and customer ratings.`,
     }))
     .sort((a, b) => b.fit - a.fit)

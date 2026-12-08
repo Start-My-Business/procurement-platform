@@ -4,14 +4,8 @@
 //
 // Add tests here for every new table: what its owners, other customers, suppliers, staff and
 // signed-out visitors can and can't do.
-import { PGlite } from "@electric-sql/pglite";
-import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-
-const dir = join(process.cwd(), "supabase");
-const read = (...p: string[]) => readFileSync(join(dir, ...p), "utf8");
+import { createDb, DENIED, read, type Db, type Row } from "./harness";
 
 // People. Each signs up through the real sign-up trigger.
 const CUST_A = "00000000-0000-4000-8000-00000000000a";
@@ -21,37 +15,14 @@ const FORGED = "00000000-0000-4000-8000-00000000000d";
 const STAFF = "00000000-0000-4000-8000-00000000000e";
 const REQ = "00000000-0000-4000-8000-0000000000f1";
 
-type Row = Record<string, unknown>;
-let db: PGlite;
+let db: Db["db"];
+let as: Db["as"];
+let admin: Db["admin"];
+let signUp: Db["signUp"];
 const org: Record<string, string> = {};
 
-/** Run one statement as a signed-in user (or signed out), the way PostgREST would. */
-async function as<T extends Row = Row>(who: string | "anon", sql: string, params: unknown[] = []): Promise<T[]> {
-  return db.transaction(async (tx) => {
-    await tx.query("select set_config('request.jwt.claims', $1, true)", [who === "anon" ? "" : JSON.stringify({ sub: who, role: "authenticated" })]);
-    await tx.exec(who === "anon" ? "set local role anon" : "set local role authenticated");
-    return (await tx.query<T>(sql, params)).rows;
-  });
-}
-const admin = async <T extends Row = Row>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows;
-const DENIED = /permission denied|row-level security|not allowed|append-only/i;
-
-async function signUp(id: string, email: string, meta: object) {
-  await admin("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [id, email, JSON.stringify(meta)]);
-  const [r] = await admin<{ id: string }>(
-    "select o.id from organizations o join memberships m on m.org_id = o.id where m.user_id = $1 and o.type <> 'smb'",
-    [id]
-  );
-  return r.id;
-}
-
 beforeAll(async () => {
-  db = new PGlite({ extensions: { pgcrypto } });
-  await db.exec(read("tests", "stubs.sql"));
-  for (const f of readdirSync(join(dir, "migrations")).filter((f) => f.endsWith(".sql")).sort()) {
-    await db.exec(read("migrations", f));
-  }
-  await db.exec(read("seed.sql"));
+  ({ db, as, admin, signUp } = await createDb());
 
   org.a = await signUp(CUST_A, "a@example.test", { business_name: "Alpha Cafe", business_stage: "trading" });
   org.b = await signUp(CUST_B, "b@example.test", { business_name: "Beta Florist" });
@@ -70,9 +41,10 @@ beforeAll(async () => {
   );
   await admin("insert into request_invites (request_id, supplier_id) select $1, id from suppliers where name = 'Brightside Studio'", [REQ]);
   await admin(
-    "insert into quotes (request_id, supplier_id, price, start_date, finish_date) select $1, id, 900, current_date, current_date + 10 from suppliers where name = 'Brightside Studio'",
+    "insert into quotes (request_id, supplier_id, customer_price, start_date, finish_date) select $1, id, 1035, current_date, current_date + 10 from suppliers where name = 'Brightside Studio'",
     [REQ]
   );
+  await admin("insert into quote_pricing (quote_id, supplier_price, markup_pct) select id, 900, 15 from quotes where request_id = $1", [REQ]);
   await admin("insert into milestones (request_id, position, label) values ($1, 0, 'Logo')", [REQ]);
 
   await admin("insert into storage.objects (bucket_id, name) values ('compliance-docs', $1), ('contracts', $2)", [
@@ -138,7 +110,7 @@ describe("customers", () => {
     expect(await as(CUST_B, "select * from request_invites")).toHaveLength(0);
     expect(await as(CUST_B, "select * from quotes")).toHaveLength(0);
     expect(await as(CUST_B, "select * from milestones")).toHaveLength(0);
-    expect(await as(CUST_B, "update procurement_requests set title = 'x' where id = $1 returning id", [REQ])).toHaveLength(0);
+    await expect(as(CUST_B, "update procurement_requests set title = 'x' where id = $1", [REQ])).rejects.toThrow(DENIED);
     await expect(
       as(CUST_B, "insert into procurement_requests (org_id, title, category, need, scope) values ($1, 't', 'c', 'n', '{}')", [org.a])
     ).rejects.toThrow(DENIED);
@@ -243,9 +215,9 @@ describe("SMB staff", () => {
     await admin("update suppliers set approved = false where org_id = $1", [org.sup]);
   });
 
-  it("see every event, including quote history that customers can't", async () => {
-    expect((await as(STAFF, "select * from event_log where entity_type = 'quotes'")).length).toBeGreaterThan(0);
-    expect(await as(CUST_A, "select * from event_log where entity_type = 'quotes'")).toHaveLength(0);
+  it("see every event, including supplier-price history that customers can't", async () => {
+    expect((await as(STAFF, "select * from event_log where entity_type = 'quote_pricing'")).length).toBeGreaterThan(0);
+    expect(await as(CUST_A, "select * from event_log where entity_type = 'quote_pricing'")).toHaveLength(0);
   });
 
   it("can read every organisation's files", async () => {
@@ -339,5 +311,9 @@ describe("supabase/dev-roles.sql", () => {
     expect((await admin("select approved from suppliers where org_id = $1", [supOrg]))[0].approved).toBe(true);
     expect(await as(DEV_CUST, "select title from procurement_requests")).toEqual([{ title: "Sample: logo for a new coffee brand" }]);
     expect(await admin("select 1 from procurement_requests where org_id = $1", [custOrg])).toHaveLength(1);
+    // The dev supplier is invited to the sample request and has a sample package.
+    const work = await as<{ w: { title: string } }>(DEV_SUP, "select w from supplier_work() w");
+    expect(work.map((x) => x.w.title)).toEqual(["Sample: logo for a new coffee brand"]);
+    expect(await as(DEV_SUP, "select name from standard_packages")).toEqual([{ name: "Sample: logo refresh" }]);
   });
 });

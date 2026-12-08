@@ -15,3 +15,20 @@ insert into public.suppliers (name, categories, quality, on_time_pct, csat, jobs
   ('Brightside Studio', '{"Logo design","Social media marketing"}', 4.0, 90, 4.2, 76, 10, '£', 'Remote', 'Sample supplier (placeholder). Brand identities and launch campaigns.', null, true),
   ('Rankwise SEO', '{"SEO","Content writing"}', 4.2, 85, 4.0, 58, 30, '££', 'Birmingham', 'Sample supplier (placeholder). Technical SEO audits and local search.', null, true),
   ('Stackforge Dev', '{"MVP development","Software development","Mobile app development"}', 4.5, 79, 4.4, 34, 60, '£££', 'London', 'Sample supplier (placeholder). React, Node and Flutter MVPs for early-stage startups.', null, true);
+
+-- Sample standard packages (Phase 1). PLACEHOLDERS: SMB hasn't set real packages or prices yet
+-- (docs/DECISIONS.md B2). Prices are supplier prices; customers see them with markup added and a
+-- "Sample price" label until SMB staff confirm them.
+insert into public.standard_packages (supplier_id, category, name, summary, deliverables, acceptance, turnaround_days, supplier_price)
+select s.id, p.category, p.name, p.summary, p.deliverables, p.acceptance, p.days, p.price
+  from (values
+    ('Brightside Studio', 'Logo design', 'Starter logo', 'Sample package (placeholder). A simple logo for a new business.',
+     '{"Three logo concepts","Two rounds of changes","Final logo in colour and mono"}'::text[], '{"Files supplied as SVG and PNG"}'::text[], 10, 400),
+    ('Pixel & Post', 'Website design & creation', 'Five-page website', 'Sample package (placeholder). A mobile-friendly site on Webflow.',
+     '{"Homepage, About, Services, FAQ and Contact pages","Mobile-friendly design in your brand colours","Contact form","Basic SEO set-up"}'::text[],
+     '{"All pages pass Google''s mobile-friendly test","Contact form delivers to your inbox"}'::text[], 21, 2200),
+    ('Ledgerline Accountants', 'Bookkeeping & accounting', 'Monthly bookkeeping', 'Sample package (placeholder). Up to 50 transactions a month in Xero.',
+     '{"Bank feeds and chart of accounts set up","Monthly reconciliation","Monthly management summary"}'::text[],
+     '{"Books reconciled by the 10th of each month"}'::text[], 30, 180)
+  ) as p(supplier, category, name, summary, deliverables, acceptance, days, price)
+  join public.suppliers s on s.name = p.supplier;

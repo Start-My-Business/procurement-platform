@@ -6,11 +6,13 @@ import { requireCustomer } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Approved suppliers" };
 
+const pct = (n: number | null) => (n == null ? "new" : `${Math.round(n)}%`);
+
 async function List() {
   const suppliers = await (await getRepo(await requireCustomer())).listSuppliers();
   return (
     <Card className="overflow-hidden">
-      <Table head={["Supplier", "Services", "Quality", "On time", "Satisfaction", "Jobs", "Price"]}>
+      <Table head={["Supplier", "Services", "Time", "Quality", "Satisfaction", "Jobs", "Usual days", "Price"]}>
         {suppliers.map((s) => (
           <tr key={s.id}>
             <td>
@@ -25,14 +27,18 @@ async function List() {
                 {s.categories.map((c) => <Badge key={c}>{c}</Badge>)}
               </div>
             </td>
-            <td>{s.quality?.toFixed(1) ?? "—"}</td>
-            <td>{s.onTimePct != null ? `${s.onTimePct}%` : "—"}</td>
-            <td>{s.csat?.toFixed(1) ?? "—"}</td>
+            <td>{s.kpiTime != null ? pct(s.kpiTime) : s.onTimePct != null ? `${s.onTimePct}%` : "new"}</td>
+            <td>{s.kpiQuality != null ? pct(s.kpiQuality) : s.quality != null ? `${s.quality.toFixed(1)} / 5` : "new"}</td>
+            <td>{s.csat != null ? `${s.csat.toFixed(1)} / 5` : "new"}</td>
             <td>{s.jobs}</td>
+            <td>{s.typicalDays ?? "—"}</td>
             <td>{s.priceBand ?? "—"}</td>
           </tr>
         ))}
       </Table>
+      <p className="px-5 py-3 text-[12.5px] text-muted">
+        Time: quotes sent on time and jobs finished by the agreed date. Quality: jobs with no work returned for supplier error. Satisfaction: the average of customers’ sign-off ratings. Measured over the last 12 months.
+      </p>
     </Card>
   );
 }
@@ -40,7 +46,7 @@ async function List() {
 export default function SuppliersPage() {
   return (
     <>
-      <PageHeader title="Approved suppliers" sub="Vetted by Start My Business. Scores come from completed jobs across all customers." />
+      <PageHeader title="Approved suppliers" sub="Only suppliers on this list are matched to requests. Ratings update each time you sign work off." />
       <Suspense fallback={<Skeleton className="h-80" />}>
         <List />
       </Suspense>

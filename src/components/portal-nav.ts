@@ -21,9 +21,17 @@ export const CUSTOMER_NAV: NavItem[] = [
 
 // Tab names follow the supplier portal in docs/reference/procurement.html.
 export const SUPPLIER_NAV: NavItem[] = [
-  { label: "Supplier portal", href: "/supplier", children: [{ label: "Overview", href: "/supplier" }] },
-  { label: "Requests for quotes" },
-  { label: "Jobs" },
+  {
+    label: "Supplier portal",
+    href: "/supplier",
+    children: [
+      { label: "Overview", href: "/supplier" },
+      { label: "Quotes", href: "/supplier/quotes" },
+      { label: "Jobs", href: "/supplier/jobs" },
+      { label: "Standard packages", href: "/supplier/packages" },
+      { label: "Platform fee & terms", href: "/supplier/terms" },
+    ],
+  },
   { label: "Compliance documents" },
   { label: "Performance" },
 ];
@@ -36,11 +44,13 @@ export const STAFF_NAV: NavItem[] = [
       { label: "Overview", href: "/staff" },
       { label: "Suppliers", href: "/staff/suppliers" },
       { label: "Customers", href: "/staff/customers" },
+      { label: "Requests", href: "/staff/requests" },
+      { label: "Standard packages", href: "/staff/packages" },
+      { label: "Markup", href: "/staff/markup" },
       { label: "Event log", href: "/staff/events" },
       { label: "Email outbox", href: "/staff/outbox" },
     ],
   },
   { label: "Document verification" },
-  { label: "Markup" },
   { label: "Monitoring" },
 ];

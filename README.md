@@ -66,24 +66,35 @@ src/
     join/supplier/            Supplier sign-up (pending until staff approve)
     join/accountant/          "Coming soon" until the accountant portal (Phase 7)
     home/route.ts             Sends each signed-in person to their own portal
-    supplier/                 Supplier portal
-    staff/                    Staff console: suppliers, customers, event log, email outbox
+    supplier/                 Supplier portal: overview, quotes, jobs, packages, fee and terms
+    staff/                    Staff console: suppliers, customers, requests, packages, markup,
+                              event log, email outbox
+    files/terms/[id]/         Serves a supplier's terms PDF to people allowed to read it
     (app)/                    Customer portal: sidebar layout + modules
       procurement/
         page.tsx              Overview: on-time %, budget, quality, to-dos, pipeline
-        new/                  3-step wizard: brief → AI-drafted scope → invite suppliers
-        requests/             List, and [id]/ for quotes, scoring, award, delivery, rating
+        new/                  Wizard: standard package (order, or customise) or a custom
+                              brief → AI-drafted scope → invite suppliers; new/order/ confirms
+                              a package order
+        requests/             List, and [id]/ for quotes, terms, scoring, award (with terms
+                              acceptance), delivery, change requests, sign-off
         suppliers/            Approved supplier panel
         actions.ts            Server Actions: every change goes through here
     login/, auth/callback/    Emailed-link sign-in
     globals.css               SMB design tokens
   components/ui.tsx           Shared buttons, cards, badges, form fields, tables
+  components/action-form.tsx  Form that calls a Server Action and shows its error or result
+  components/procurement.tsx  Procurement pieces shared by the customer and supplier portals
   components/app-shell.tsx    Portal frame (sidebar, account box); menus in portal-nav.ts
   lib/
-    procurement/domain.ts     Business rules (scoring, statuses, metrics), no I/O, unit tested
-    procurement/repo.ts       Data access: Supabase version
-    procurement/demo-store.ts Data access: in-memory demo version
-    ai.ts                     Claude: scope drafting and supplier matching, with fallbacks
+    procurement/domain.ts     Business rules (scoring, markup, statuses, metrics), unit tested
+    procurement/kpi.ts        Supplier KPIs from the Supplier Code (Time, Quality, Satisfaction)
+    procurement/supplier.ts   What the supplier portal shows (to-dos, badges), unit tested
+    procurement/repo.ts       Data access for customers, suppliers and staff: Supabase version
+    procurement/demo-store.ts Data access: in-memory demo version, same rules
+    procurement/notify.ts     Emails to the other side when a request changes
+    ai.ts                     Claude: scope drafting, supplier matching, which quote to pick,
+                              terms comparison; each has a fallback without Claude
     platform/domain.ts        Organisation types, the front-door answer, where each person lands
     platform/repo.ts          Customer profile, supplier entry, events, consents, staff lists
     email/                    Sending email: Resend, or a log-only outbox without a key
@@ -92,6 +103,7 @@ src/
 supabase/
   migrations/                 Database schema and security rules
   tests/rls.test.ts           Security tests: what each role can see and change
+  tests/procurement.test.ts   Procurement rules in the database: prices, terms, every path
   seed.sql                    Sample (placeholder) suppliers
   dev-roles.sql               Make your own sign-ins staff, supplier and customer
 ```
@@ -107,6 +119,11 @@ supabase/
   or change its own rows, even if there's a bug in the app code. Suppliers see only their own
   panel entry; staff see everything. `supabase/tests/rls.test.ts` checks this against a real
   Postgres engine (PGlite, in memory) on every `npm run check`.
+- **Customers never see supplier prices or the markup.** Supplier prices and markup rules live
+  in separate tables customers can't read. Customers can only read procurement tables; every
+  change (quote, award, milestone, change request, sign-off) goes through a database function
+  that checks who is acting and what state the request is in. Suppliers read their requests
+  through `supplier_work()`, which returns their own prices only.
 - **Every organisation has a type** (customer, supplier, practice, smb), and the type decides
   the portal. Pages and actions check it with `requireCustomer()`, `requireSupplier()` or
   `requireStaff()`.
@@ -135,11 +152,9 @@ The original prototypes are in `docs/reference/`. For each one:
 1. Move its rules (calculations, statuses) into `src/lib/<module>/domain.ts` with tests.
 2. Add its tables to a new migration in `supabase/migrations/`, with row-level security.
 3. Build pages under `src/app/(app)/<module>/` using the components in `components/ui.tsx`.
-4. Give it an `href` in `src/components/sidebar-nav.tsx`.
+4. Give it an `href` in `src/components/portal-nav.ts`.
 
-Suggested order: **Customer dashboard** (the home page; pulls from Procurement) →
-**Supplier compliance** (adds the supplier portal, so suppliers submit their own quotes) →
-**Business health audit** → **AI concierge** → **Startup toolkit**.
+The build order is in `docs/BUILD_SPEC.md`; where it's up to is in `docs/PROGRESS.md`.
 
 ## Deploying
 
@@ -149,10 +164,8 @@ Suggested order: **Customer dashboard** (the home page; pulls from Procurement) 
 
 ## Not built yet
 
-- **Supplier portal:** quotes are recorded by the customer for now (the "Record a quote"
-  form). Next step: supplier logins, with suppliers submitting quotes themselves.
-- **Emails:** the sending layer is in place (`src/lib/email`), but inviting suppliers doesn't
-  send email yet (see the TODO in `actions.ts`).
-- **Standard scopes, change requests and returned milestones** from the original Procurement
-  board.
+- **Supplier compliance** (documents, verification, tiers, expiry) and the supplier KPI
+  dashboard: Phase 2.
+- **Emails to the other side** need `SUPABASE_SECRET_KEY` with a real Supabase project
+  (`docs/DECISIONS.md`, P1-13). In demo mode they go to the staff outbox.
 - **Payments** (Stripe) for fixed-price services and memberships.

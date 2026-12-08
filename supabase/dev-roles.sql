@@ -16,6 +16,7 @@ declare
   smb_org uuid := (select id from public.organizations where type = 'smb');
   staff_id uuid := (select id from auth.users where lower(email) = lower(staff_email));
   customer_org uuid;
+  dev_supplier uuid;
   req uuid;
 begin
   if staff_id is null then
@@ -26,10 +27,22 @@ begin
   raise notice '% is now SMB staff.', staff_email;
 
   if supplier_email is not null then
-    update public.suppliers s set approved = true
-      from public.memberships m join auth.users u on u.id = m.user_id
-     where m.org_id = s.org_id and lower(u.email) = lower(supplier_email) and not s.approved;
-    raise notice 'Approved the supplier application from % (if there was one).', supplier_email;
+    select s.id into dev_supplier
+      from public.suppliers s join public.memberships m on m.org_id = s.org_id join auth.users u on u.id = m.user_id
+     where lower(u.email) = lower(supplier_email)
+     limit 1;
+    if dev_supplier is not null then
+      -- Approve them, and make sure they offer logo design so the sample request can reach them.
+      update public.suppliers set approved = true,
+             categories = case when 'Logo design' = any (categories) then categories else categories || '{"Logo design"}'::text[] end
+       where id = dev_supplier;
+      if not exists (select 1 from public.standard_packages where supplier_id = dev_supplier) then
+        insert into public.standard_packages (supplier_id, category, name, summary, deliverables, acceptance, turnaround_days, supplier_price)
+        values (dev_supplier, 'Logo design', 'Sample: logo refresh', 'Sample package (placeholder) for trying the supplier portal.',
+                '{"Two logo concepts","Final files"}', '{"Files supplied as SVG and PNG"}', 7, 300);
+      end if;
+      raise notice 'Approved the supplier % and gave them a sample package.', supplier_email;
+    end if;
   end if;
 
   if customer_email is not null then
@@ -45,7 +58,8 @@ begin
               current_date + 5)
       returning id into req;
       insert into public.request_invites (request_id, supplier_id, status, fit, reason)
-      select req, id, 'Invited', 80, 'Sample invite' from public.suppliers where name = 'Brightside Studio';
+      select req, id, 'Invited', 80, 'Sample invite' from public.suppliers
+       where name = 'Brightside Studio' or (id = dev_supplier and approved);
       raise notice 'Added a sample request for %.', customer_email;
     end if;
   end if;

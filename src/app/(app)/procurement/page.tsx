@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ButtonLink, Card, CardHeader, Notice, PageHeader, Skeleton, Stat } from "@/components/ui";
 import { comingSoonNote } from "@/lib/platform/domain";
-import { gbp, metrics, stage, todos } from "@/lib/procurement/domain";
+import { gbp, metrics, todos } from "@/lib/procurement/domain";
 import { getRepo } from "@/lib/procurement/repo";
 import { requireCustomer } from "@/lib/session";
 import { RequestsTable } from "./_components/requests-table";
@@ -15,7 +15,13 @@ async function Overview() {
   const [requests, suppliers] = await Promise.all([repo.listRequests(), repo.listSuppliers()]);
   const m = metrics(requests);
   const todo = todos(requests);
-  const counts = [0, 1, 2, 3].map((i) => requests.filter((r) => stage(r).index === i).length);
+  // Standard orders skip the quote stages, so count by status rather than tracker position.
+  const counts = [
+    requests.filter((r) => r.status === "quotes" && !r.quotes.length).length,
+    requests.filter((r) => r.status === "quotes" && r.quotes.length > 0).length,
+    requests.filter((r) => r.status === "underway").length,
+    requests.filter((r) => r.status === "completed").length,
+  ];
   const pct = m.live ? Math.round((m.onTime / m.live) * 100) : null;
 
   return (
