@@ -1,7 +1,9 @@
 # Start My Business platform
 
-The customer-facing SMB platform, built from the SMB Boards prototypes.
-**Procurement** is the first module ported. The others are listed in the sidebar as "Soon".
+The Start My Business platform, built from the SMB Boards prototypes. Visitors start at one
+question, **"Is your business new, or already trading?"**, and land in one of three portals:
+**customers** (procurement is the first module), **suppliers** and **SMB staff**. Modules not
+built yet show in the sidebar as "Soon". Progress is tracked in `docs/PROGRESS.md`.
 
 | Part | Choice |
 |---|---|
@@ -28,8 +30,9 @@ npm run dev
 ```
 
 Open http://localhost:3000. With no settings, the app runs in **demo mode**: there's no
-login, and sample data is kept in memory (it resets when you restart). This is the quickest
-way to see the screens and work on the UI.
+login, and sample data is kept in memory (it resets when you restart). A **"Viewing as"** bar at
+the top switches between a customer, a second customer, a supplier and SMB staff, so you can try
+every portal. This is the quickest way to see the screens and work on the UI.
 
 In VS Code, install the recommended extensions when prompted. Then press **F5** to run the
 app with breakpoints in both server and browser code.
@@ -37,25 +40,35 @@ app with breakpoints in both server and browser code.
 ## Connecting the real services
 
 1. **Create a Supabase project** at https://supabase.com, then:
-   - Run `supabase/migrations/20261207000000_init.sql` in the SQL editor (or `npx supabase db push`
-     with the Supabase CLI).
-   - Optionally run `supabase/seed.sql` to add sample suppliers.
+   - Run every file in `supabase/migrations/` in the SQL editor, oldest first (or
+     `npx supabase db push` with the Supabase CLI).
+   - Run `supabase/seed.sql` to add the sample (placeholder) supplier panel.
    - Under **Authentication → URL Configuration**, add `http://localhost:3000/auth/callback`
      (plus your production URL later) to the redirect URLs.
 2. **Get a Claude API key** at https://console.anthropic.com.
 3. `cp .env.example .env.local` and fill in the values.
 4. Restart `npm run dev`. You'll now sign in with an emailed link. The first sign-in creates
-   your business automatically.
+   your business automatically: a customer business from the home page, or a supplier account
+(pending SMB review) from "I'm a supplier".
 
-To make someone SMB staff (they can manage the supplier panel), set `is_staff = true` on
-their row in the `profiles` table.
+**SMB staff** are the members of the "Start My Business" organisation (type `smb`). Nobody can
+make themselves staff from the app. To try every role with your own sign-ins, follow the steps in
+`supabase/dev-roles.sql`: it makes one account staff, approves a supplier and adds a sample
+request for a customer.
 
 ## Project layout
 
 ```
 src/
   app/
-    (app)/                    Signed-in area: sidebar layout + modules
+    page.tsx                  Front door: "Is your business new, or already trading?"
+    welcome/                  The same question for signed-in customers who haven't answered
+    join/supplier/            Supplier sign-up (pending until staff approve)
+    join/accountant/          "Coming soon" until the accountant portal (Phase 7)
+    home/route.ts             Sends each signed-in person to their own portal
+    supplier/                 Supplier portal
+    staff/                    Staff console: suppliers, customers, event log, email outbox
+    (app)/                    Customer portal: sidebar layout + modules
       procurement/
         page.tsx              Overview: on-time %, budget, quality, to-dos, pipeline
         new/                  3-step wizard: brief → AI-drafted scope → invite suppliers
@@ -65,16 +78,22 @@ src/
     login/, auth/callback/    Emailed-link sign-in
     globals.css               SMB design tokens
   components/ui.tsx           Shared buttons, cards, badges, form fields, tables
+  components/app-shell.tsx    Portal frame (sidebar, account box); menus in portal-nav.ts
   lib/
     procurement/domain.ts     Business rules (scoring, statuses, metrics), no I/O, unit tested
     procurement/repo.ts       Data access: Supabase version
     procurement/demo-store.ts Data access: in-memory demo version
     ai.ts                     Claude: scope drafting and supplier matching, with fallbacks
-    session.ts                Who's signed in and which business they belong to
+    platform/domain.ts        Organisation types, the front-door answer, where each person lands
+    platform/repo.ts          Customer profile, supplier entry, events, consents, staff lists
+    email/                    Sending email: Resend, or a log-only outbox without a key
+    session.ts                Who's signed in, which organisation they're acting as, role guards
   proxy.ts                    Keeps the login session fresh, sends signed-out users to /login
 supabase/
   migrations/                 Database schema and security rules
-  seed.sql                    Sample suppliers
+  tests/rls.test.ts           Security tests: what each role can see and change
+  seed.sql                    Sample (placeholder) suppliers
+  dev-roles.sql               Make your own sign-ins staff, supplier and customer
 ```
 
 ## How it's put together
@@ -84,8 +103,15 @@ supabase/
   milestone ticks) are small Client Components marked `"use client"`.
 - **Every change is a Server Action** in `actions.ts`. Each one checks the session and
   validates input with Zod before saving, because Server Actions can be called directly.
-- **Security lives in the database.** Row-level security in the migration means a business
-  can only ever read or change its own rows, even if there's a bug in the app code.
+- **Security lives in the database.** Row-level security means a business can only ever read
+  or change its own rows, even if there's a bug in the app code. Suppliers see only their own
+  panel entry; staff see everything. `supabase/tests/rls.test.ts` checks this against a real
+  Postgres engine (PGlite, in memory) on every `npm run check`.
+- **Every organisation has a type** (customer, supplier, practice, smb), and the type decides
+  the portal. Pages and actions check it with `requireCustomer()`, `requireSupplier()` or
+  `requireStaff()`.
+- **Every change is logged.** Database triggers write who changed what, and the before and after
+  values, to `event_log`, which can't be edited or deleted. Staff read it in the console.
 - **Business rules are plain functions** in `domain.ts`, separate from the UI and database,
   so they're easy to test and reuse in other modules.
 - **This is Next.js 16 with Cache Components.** Pages that show per-customer data read it
@@ -97,7 +123,8 @@ supabase/
 
 ```bash
 npm run dev        # local development
-npm run check      # type-check + lint + tests: run before every commit
+npm run check      # type-check + lint + all tests, including the security tests
+npm run test:rls   # just the security tests
 npm run build      # production build
 ```
 
@@ -124,8 +151,8 @@ Suggested order: **Customer dashboard** (the home page; pulls from Procurement) 
 
 - **Supplier portal:** quotes are recorded by the customer for now (the "Record a quote"
   form). Next step: supplier logins, with suppliers submitting quotes themselves.
-- **Emails:** inviting suppliers doesn't send email yet (see the TODO in `actions.ts`).
-  [Resend](https://resend.com) is a good fit.
+- **Emails:** the sending layer is in place (`src/lib/email`), but inviting suppliers doesn't
+  send email yet (see the TODO in `actions.ts`).
 - **Standard scopes, change requests and returned milestones** from the original Procurement
   board.
 - **Payments** (Stripe) for fixed-price services and memberships.

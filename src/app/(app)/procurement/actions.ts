@@ -7,7 +7,7 @@ import * as z from "zod/v4";
 import { draftScope, matchSuppliers, type AiResult, type DraftScope } from "@/lib/ai";
 import { CATEGORIES, cleanWeights, today, type Match, type Supplier } from "@/lib/procurement/domain";
 import { getRepo } from "@/lib/procurement/repo";
-import { requireSession } from "@/lib/session";
+import { requireCustomer } from "@/lib/session";
 
 export type ActionResult = { error?: string };
 
@@ -27,7 +27,7 @@ const BriefSchema = z.object({
 export type Brief = { category: string; need: string; budget: string; neededBy: string };
 
 export async function draftScopeAction(brief: Brief): Promise<AiResult<DraftScope> | { error: string }> {
-  await requireSession();
+  await requireCustomer();
   const parsed = BriefSchema.safeParse(brief);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   return draftScope(parsed.data);
@@ -47,7 +47,7 @@ export async function matchSuppliersAction(
   brief: Brief,
   scope: z.input<typeof ScopeSchema>
 ): Promise<(AiResult<Match[]> & { suppliers: Supplier[] }) | { error: string }> {
-  const session = await requireSession();
+  const session = await requireCustomer();
   const b = BriefSchema.safeParse(brief);
   const s = ScopeSchema.safeParse(scope);
   if (!b.success) return { error: b.error.issues[0].message };
@@ -69,7 +69,7 @@ const SendSchema = z.object({
 });
 
 export async function createRequestAction(input: z.input<typeof SendSchema>): Promise<ActionResult> {
-  const session = await requireSession();
+  const session = await requireCustomer();
   const p = SendSchema.safeParse(input);
   if (!p.success) return { error: p.error.issues[0].message };
   if (p.data.quoteDeadline < today()) return { error: "The quote deadline can’t be in the past." };
@@ -108,7 +108,7 @@ const QuoteSchema = z
   .refine((q) => q.finishDate >= q.startDate, { message: "The finish date must be after the start date" });
 
 export async function recordQuoteAction(_: ActionResult, form: FormData): Promise<ActionResult> {
-  const session = await requireSession();
+  const session = await requireCustomer();
   const p = QuoteSchema.safeParse(Object.fromEntries(form));
   if (!p.success) return { error: p.error.issues[0].message };
   const repo = await getRepo(session);
@@ -123,14 +123,14 @@ export async function recordQuoteAction(_: ActionResult, form: FormData): Promis
 }
 
 export async function awardAction(form: FormData) {
-  const session = await requireSession();
+  const session = await requireCustomer();
   const p = z.object({ requestId: z.string().min(1), supplierId: z.string().min(1) }).parse(Object.fromEntries(form));
   await (await getRepo(session)).award(p.requestId, p.supplierId);
   refresh();
 }
 
 export async function toggleMilestoneAction(requestId: string, milestoneId: string, done: boolean) {
-  const session = await requireSession();
+  const session = await requireCustomer();
   z.object({ requestId: z.string().min(1), milestoneId: z.string().min(1), done: z.boolean() }).parse({ requestId, milestoneId, done });
   await (await getRepo(session)).setMilestone(requestId, milestoneId, done);
   refresh();
@@ -145,7 +145,7 @@ const RatingSchema = z.object({
 });
 
 export async function completeAction(_: ActionResult, form: FormData): Promise<ActionResult> {
-  const session = await requireSession();
+  const session = await requireCustomer();
   const p = RatingSchema.safeParse(Object.fromEntries(form));
   if (!p.success) return { error: p.error.issues[0].message };
   const { requestId, ...rating } = p.data;
@@ -155,7 +155,7 @@ export async function completeAction(_: ActionResult, form: FormData): Promise<A
 }
 
 export async function cancelAction(form: FormData) {
-  const session = await requireSession();
+  const session = await requireCustomer();
   const id = z.string().min(1).parse(form.get("requestId"));
   await (await getRepo(session)).cancel(id);
   refresh();

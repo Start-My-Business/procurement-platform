@@ -33,7 +33,7 @@ export interface ProcurementRepo {
 }
 
 export async function getRepo(session: Session): Promise<ProcurementRepo> {
-  return isDemoMode ? demoRepo() : supabaseRepo(session);
+  return isDemoMode ? demoRepo(session) : supabaseRepo(session);
 }
 
 // ---------------------------------------------------------------------------

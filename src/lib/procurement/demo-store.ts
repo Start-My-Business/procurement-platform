@@ -1,9 +1,12 @@
 import "server-only";
+import { demoLog } from "@/lib/platform/demo-events";
+import type { Session } from "@/lib/session";
 import { addDays, today, type ProcurementRequest, type Supplier } from "./domain";
 import type { ProcurementRepo } from "./repo";
 
 // Demo mode storage: sample data kept in server memory. It resets when the dev server
-// restarts. Used only when Supabase isn't configured (see src/lib/env.ts).
+// restarts. Used only when Supabase isn't configured (see src/lib/env.ts). Each request belongs
+// to one demo business, so the demo customers can't see each other's requests.
 
 const SUPPLIERS: Supplier[] = [
   ["s1", "Ledgerline Accountants", ["Bookkeeping & accounting", "SEIS & EIS"], 4.6, 94, 4.7, 128, 10, "££", "London", "Xero partners; startups and e-commerce.", "ICAEW"],
@@ -18,10 +21,13 @@ const SUPPLIERS: Supplier[] = [
   id, name, categories, quality, onTimePct, csat, jobs, typicalDays, priceBand, location, notes, regulatedBy, approved: true,
 }) as Supplier);
 
-function seedRequests(): ProcurementRequest[] {
+type DemoRequest = ProcurementRequest & { orgId: string };
+
+function seedRequests(): DemoRequest[] {
   const t = today();
   return [
     {
+      orgId: "demo-org",
       id: "r-website",
       title: "New website for coffee subscription",
       category: "Website design & creation",
@@ -52,6 +58,7 @@ function seedRequests(): ProcurementRequest[] {
       milestones: [],
     },
     {
+      orgId: "demo-org",
       id: "r-books",
       title: "Monthly bookkeeping and VAT returns",
       category: "Bookkeeping & accounting",
@@ -90,40 +97,56 @@ function seedRequests(): ProcurementRequest[] {
   ];
 }
 
-type Store = { suppliers: Supplier[]; requests: ProcurementRequest[] };
+type Store = { suppliers: Supplier[]; requests: DemoRequest[] };
 const g = globalThis as unknown as { __smbDemo?: Store };
 const store = (): Store => (g.__smbDemo ??= { suppliers: SUPPLIERS, requests: seedRequests() });
 
-function find(id: string) {
-  const r = store().requests.find((x) => x.id === id);
-  if (!r) throw new Error("Request not found");
-  return r;
-}
 const clone = <T,>(v: T): T => structuredClone(v);
+const publicView = (r: DemoRequest): ProcurementRequest => {
+  const { orgId, ...rest } = clone(r);
+  void orgId; // stays in the store; pages never see it
+  return rest;
+};
 
-export function demoRepo(): ProcurementRepo {
+/** The whole panel, including pending applicants. Platform demo data adds to it. */
+export const demoSupplierList = () => store().suppliers;
+
+export function demoRepo(session: Session): ProcurementRepo {
+  // Like row-level security: a demo business only ever sees its own requests.
+  const mine = () => store().requests.filter((r) => r.orgId === session.orgId);
+  const find = (id: string) => {
+    const r = mine().find((x) => x.id === id);
+    if (!r) throw new Error("Request not found");
+    return r;
+  };
+  const log = (r: DemoRequest, action: string, before: Partial<DemoRequest> | null, after: Partial<DemoRequest> | null) =>
+    demoLog({ actorId: session.userId, actorLabel: session.email, orgId: r.orgId, entityType: "procurement_requests", entityId: r.id, action, before, after });
+
   return {
     async listSuppliers() {
-      return clone(store().suppliers);
+      return clone(store().suppliers.filter((s) => s.approved));
     },
     async listRequests() {
-      return clone([...store().requests].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      return [...mine()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(publicView);
     },
     async getRequest(id) {
-      const r = store().requests.find((x) => x.id === id);
-      return r ? clone(r) : null;
+      const r = mine().find((x) => x.id === id);
+      return r ? publicView(r) : null;
     },
     async createRequest(input) {
       const id = "r-" + crypto.randomUUID().slice(0, 8);
-      store().requests.push({
+      const r: DemoRequest = {
         ...input,
+        orgId: session.orgId,
         id,
         status: "quotes",
         awardedTo: null, awardedPrice: null, startDate: null, finishDate: null, awardedAt: null, completedAt: null, rating: null,
         createdAt: new Date().toISOString(),
         quotes: [],
         milestones: [],
-      });
+      };
+      store().requests.push(r);
+      log(r, "insert", null, { title: r.title, status: r.status });
       return id;
     },
     async recordQuote(requestId, q) {
@@ -144,19 +167,28 @@ export function demoRepo(): ProcurementRepo {
         ...i,
         status: i.supplierId === supplierId ? "Awarded" : r.quotes.some((x) => x.supplierId === i.supplierId) ? "Not selected" : i.status,
       }));
+      log(r, "update", { status: "quotes", awardedTo: null }, { status: "underway", awardedTo: supplierId });
     },
     async setMilestone(requestId, milestoneId, done) {
-      const m = find(requestId).milestones.find((x) => x.id === milestoneId);
-      if (m) m.done = done;
+      const r = find(requestId);
+      const m = r.milestones.find((x) => x.id === milestoneId);
+      if (m && m.done !== done) {
+        m.done = done;
+        demoLog({ actorId: session.userId, actorLabel: session.email, orgId: r.orgId, entityType: "milestones", entityId: m.id, action: "update", before: { done: !done }, after: { done } });
+      }
     },
     async complete(requestId, rating) {
       const r = find(requestId);
       if (r.status !== "underway") return;
       Object.assign(r, { status: "completed", completedAt: new Date().toISOString(), rating });
+      log(r, "update", { status: "underway", rating: null }, { status: "completed", rating });
     },
     async cancel(requestId) {
       const r = find(requestId);
-      if (r.status === "quotes") r.status = "cancelled";
+      if (r.status === "quotes") {
+        r.status = "cancelled";
+        log(r, "update", { status: "quotes" }, { status: "cancelled" });
+      }
     },
   };
 }

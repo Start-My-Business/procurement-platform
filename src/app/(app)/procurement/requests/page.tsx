@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ButtonLink, Card, PageHeader, Skeleton } from "@/components/ui";
 import { getRepo } from "@/lib/procurement/repo";
-import { requireSession } from "@/lib/session";
+import { requireCustomer } from "@/lib/session";
 import { RequestsTable } from "../_components/requests-table";
 
 export const metadata: Metadata = { title: "Requests" };
 
 async function List() {
-  const repo = await getRepo(await requireSession());
+  const repo = await getRepo(await requireCustomer());
   const [requests, suppliers] = await Promise.all([repo.listRequests(), repo.listSuppliers()]);
   return (
     <Card className="overflow-hidden">

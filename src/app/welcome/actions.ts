@@ -1,0 +1,33 @@
+"use server";
+// The answer to "Is your business new, or already trading?". Called from the front door (/)
+// and from /welcome. Saved on the customer profile; a signed-out visitor's answer waits in a
+// cookie until they've signed up.
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { isDemoMode } from "@/lib/env";
+import { DEMO_PERSONA_COOKIE } from "@/lib/platform/demo-store";
+import { parseStage, PORTAL_HOME, startFor } from "@/lib/platform/domain";
+import { holdStage } from "@/lib/platform/front-door";
+import { getPlatformRepo } from "@/lib/platform/repo";
+import { getSession } from "@/lib/session";
+
+export async function chooseStageAction(form: FormData) {
+  const stage = parseStage(form.get("stage"));
+  if (!stage) redirect("/?error=choose");
+
+  let session = await getSession();
+  // Demo mode: answering the question means "show me the customer side".
+  if (isDemoMode && session?.orgType !== "customer") {
+    (await cookies()).set(DEMO_PERSONA_COOKIE, "customer", { httpOnly: true, sameSite: "lax", path: "/" });
+    session = await getSession({ demoPersonaId: "customer" });
+  }
+
+  if (!session) {
+    await holdStage(stage);
+    redirect(`/login?start=${stage}`);
+  }
+  if (session.orgType !== "customer") redirect(PORTAL_HOME[session.orgType]);
+
+  await (await getPlatformRepo(session)).setBusinessStage(stage);
+  redirect(startFor(stage));
+}

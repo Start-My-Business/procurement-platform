@@ -31,6 +31,7 @@ needs confirming), **decided** (confirmed by the SMB team).
 | P0-6 | Can suppliers see the rest of the supplier panel? | No. A supplier sees only their own panel entry. Customers see approved suppliers; staff see everyone. | default in use |
 | P0-7 | Email provider and sender address. | Resend, sending from a placeholder address set in `.env.local` (`EMAIL_FROM`). Without a key, emails are written to the server log and to a demo "outbox" that staff can view. Sign-in links still come from Supabase Auth (Resend can also be set as Supabase's mail server). | open (needs a verified sending domain) |
 | P0-8 | The front door and the AI concierge (Phase 6). The concierge is also described as a "conversational front door" and asks the same question. | The Phase 0 question stays the first screen. In Phase 6, decide whether the concierge replaces it or sits behind it. | open (needed for Phase 6) |
+| P0-9 | One email address, one kind of account at sign-up. Someone who already has a customer account and then applies as a supplier with the same email just signs in to their customer account; the supplier details are ignored. | Ask them to use a different email for the supplier account (the sign-up page says so). Later, staff could add a supplier organisation to an existing person, since memberships already allow several organisations. | default in use |
 
 ## Conflicts between the references, the spec and the code
 

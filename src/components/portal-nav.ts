@@ -1,0 +1,46 @@
+// The menu for each portal. An item with an href is live; without one it shows as "Soon".
+// When you build a module, give it an href and add its pages.
+export type NavItem = { label: string; href?: string; children?: { label: string; href: string }[] };
+
+export const CUSTOMER_NAV: NavItem[] = [
+  { label: "Dashboard" },
+  {
+    label: "Procurement",
+    href: "/procurement",
+    children: [
+      { label: "Overview", href: "/procurement" },
+      { label: "Requests", href: "/procurement/requests" },
+      { label: "New request", href: "/procurement/new" },
+      { label: "Approved suppliers", href: "/procurement/suppliers" },
+    ],
+  },
+  { label: "Business health audit" },
+  { label: "AI concierge" },
+  { label: "Startup toolkit" },
+];
+
+// Tab names follow the supplier portal in docs/reference/procurement.html.
+export const SUPPLIER_NAV: NavItem[] = [
+  { label: "Supplier portal", href: "/supplier", children: [{ label: "Overview", href: "/supplier" }] },
+  { label: "Requests for quotes" },
+  { label: "Jobs" },
+  { label: "Compliance documents" },
+  { label: "Performance" },
+];
+
+export const STAFF_NAV: NavItem[] = [
+  {
+    label: "Staff console",
+    href: "/staff",
+    children: [
+      { label: "Overview", href: "/staff" },
+      { label: "Suppliers", href: "/staff/suppliers" },
+      { label: "Customers", href: "/staff/customers" },
+      { label: "Event log", href: "/staff/events" },
+      { label: "Email outbox", href: "/staff/outbox" },
+    ],
+  },
+  { label: "Document verification" },
+  { label: "Markup" },
+  { label: "Monitoring" },
+];

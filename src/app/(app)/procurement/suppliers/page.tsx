@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Badge, Card, PageHeader, Skeleton, Table } from "@/components/ui";
 import { getRepo } from "@/lib/procurement/repo";
-import { requireSession } from "@/lib/session";
+import { requireCustomer } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Approved suppliers" };
 
 async function List() {
-  const suppliers = await (await getRepo(await requireSession())).listSuppliers();
+  const suppliers = await (await getRepo(await requireCustomer())).listSuppliers();
   return (
     <Card className="overflow-hidden">
       <Table head={["Supplier", "Services", "Quality", "On time", "Satisfaction", "Jobs", "Price"]}>

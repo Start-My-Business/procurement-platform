@@ -4,7 +4,8 @@ Where the build is up to. Each phase ends with: `npm run check` and `npm run bui
 rules have unit tests, new tables have RLS tests, the flow has been clicked through, and this
 file is updated. Then the phase stops for review. Open questions are in `docs/DECISIONS.md`.
 
-**Current status:** Phase 0 planned, waiting for go-ahead. (8 Dec 2026)
+**Current status:** Phase 0 built and verified in demo mode; **not verified with real sign-in**
+(waiting for the Supabase project). Stopped for review. (8 Dec 2026)
 
 ## Before Phase 0 (already in the repo)
 - [x] Next.js 16 app with Supabase sign-in by emailed link, and demo mode
@@ -14,26 +15,59 @@ file is updated. Then the phase stops for review. Open questions are in `docs/DE
 - [x] Code pushed to GitHub (`Start-My-Business/procurement-platform`)
 
 ## Phase 0: Front door and foundations
-Status: **planned, waiting for go-ahead**
+Status: **built, waiting for review. Not verified with real sign-in.**
 
-- [ ] First screen asks "Is your business new, or already trading?"; the answer is saved on the
-      customer profile
-- [ ] New → Startup Toolkit, already trading → Health Audit landing; until those exist, both
-      continue to procurement
-- [ ] "I'm a supplier" (supplier sign-up) and "I'm an accountant" (coming soon) beside the question
-- [ ] Organisation types (`customer`, `supplier`, `practice`, `smb`) and membership roles
-- [ ] Role-based routing to the right portal
-- [ ] Staff console shell
-- [ ] Append-only event log
-- [ ] Consent records
-- [ ] Supabase Storage buckets (private)
-- [ ] Email abstraction (Resend, with a log-only fallback)
-- [ ] Seed data for every role
-- [ ] Demo mode still works, with a role switcher
-- [ ] RLS tests for the new tables, run with `npm test`
+- [x] First screen asks "Is your business new, or already trading?"; the answer is saved on the
+      customer profile (`customer_profiles.business_stage`)
+- [x] New → Startup Toolkit, already trading → Health Audit landing; until those exist, both
+      continue to procurement with a "coming soon" note (`LIVE_ROUTES` in `src/lib/platform/domain.ts`)
+- [x] "I'm a supplier" (supplier sign-up) and "I'm an accountant" (coming soon) beside the question
+- [x] Organisation types (`customer`, `supplier`, `practice`, `smb`) and membership roles;
+      staff are members of the `smb` organisation
+- [x] Role-based routing to the right portal (`/home`, and `requireCustomer/Supplier/Staff`)
+- [x] Staff console shell: overview, suppliers, customers, event log, email outbox
+- [x] Append-only event log, written by database triggers
+- [x] Consent records (table, RLS and repo method; first used by the GDPR gate in Phase 3)
+- [x] Supabase Storage buckets (private): compliance-docs, contracts, deliverables
+- [x] Email abstraction (Resend, with a log-only fallback and staff outbox)
+- [x] Seed data for every role: demo personas; `seed.sql` panel; `dev-roles.sql` for real sign-ins
+- [x] Demo mode still works, with a role switcher ("Viewing as" bar)
+- [x] RLS tests for the new tables, run by `npm run check` (and `npm run test:rls`)
+- [ ] **Verified with real sign-in** on a Supabase project (customer, supplier, staff)
 
 **Done when:** a visitor answers the question and lands at the right start, and a customer, a
 supplier and staff each land in their own portal and see only their own data.
+
+### Verification (8 Dec 2026)
+- `npm run check`: type-check, lint and 56 tests pass (34 security tests, 22 unit tests).
+- `npm run build`: passes.
+- Security tests (PGlite, both migrations + seed): customers see only their own organisation,
+  profile, procurement, events, consents and files; suppliers see only their own panel entry
+  (even while pending) and nothing from procurement; staff see everything and can approve;
+  nobody can make themselves staff, change an organisation's type or forge staff at sign-up;
+  the event log can't be written to directly, edited or deleted; consent can't be recorded for
+  someone else; signed-out visitors see nothing.
+- Demo-mode click-through against the production build (31 checks, all pass, no server errors):
+  both answers land at the right start and are saved; the second customer can't see the first
+  customer's requests, even by address; customer, supplier and staff each land in their own
+  portal and are sent away from the others; supplier sign-up creates a pending entry, a
+  confirmation email in the outbox and event log entries; staff see the application, each
+  customer's answer and the event log; awarding a quote still works and is logged.
+- Browser check in headless Edge (JavaScript on, 13 steps, no console or server errors): the
+  front door, "Viewing as" switching between every persona in a row, changing the answer on
+  /welcome, supplier sign-up, and the staff pages.
+- Fixed after review: with JavaScript on, the "Viewing as" bar and the welcome question failed
+  with "An unexpected response was received from the server". Actions redirected to the
+  `/home` router, which left the address bar on `/home`, so the next form posted there. Actions
+  now redirect straight to the right page (`src/lib/platform/landing.ts`).
+- Not yet checked: real emailed sign-in, the sign-up trigger and storage on a hosted Supabase
+  project.
+
+### Known behaviour
+- Opening another portal's address (for example a supplier opening `/procurement`) shows that
+  portal's empty frame for a moment, then the browser is redirected. No data is sent: the
+  role check runs before any data is read. This is how Next.js 16 handles redirects inside
+  `<Suspense>`.
 
 ## Phase 1: Procurement, complete
 Status: not started

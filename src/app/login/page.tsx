@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import Link from "next/link";
 import { Suspense } from "react";
+import { PublicShell } from "@/components/public-shell";
+import { parseStage, STAGE_LABEL } from "@/lib/platform/domain";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -8,26 +10,46 @@ export const metadata: Metadata = { title: "Sign in" };
 async function Form({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   const sp = await searchParams;
   const next = typeof sp.next === "string" ? sp.next : undefined;
-  const failed = sp.error === "link";
+  const stage = parseStage(sp.start);
   return (
     <>
-      {failed && <p className="mb-4 text-sm text-bad">That sign-in link didn’t work or has expired. Request a new one.</p>}
-      <LoginForm next={next} />
+      <h1 className="text-2xl font-extrabold tracking-tight">{stage ? "Create your account" : "Sign in"}</h1>
+      <p className="mt-1 mb-6 text-muted">
+        {stage ? (
+          <>
+            You told us: {STAGE_LABEL[stage].toLowerCase()} (
+            <Link href="/" className="underline underline-offset-2">
+              change
+            </Link>
+            ). We’ll email you a link to finish. No password needed.
+          </>
+        ) : (
+          "We’ll email you a link. No password needed."
+        )}
+      </p>
+      {sp.error === "link" && <p className="mb-4 text-sm text-bad">That sign-in link didn’t work or has expired. Request a new one.</p>}
+      <LoginForm next={next} isNew={Boolean(stage)} />
     </>
   );
 }
 
 export default function LoginPage(props: PageProps<"/login">) {
   return (
-    <main className="grid min-h-screen place-items-center bg-side px-4">
-      <div className="w-full max-w-sm rounded-3xl border border-line bg-bg p-8">
-        <Image src="/smb-logo.png" alt="Start My Business" width={180} height={22} className="logo-plate mb-8 h-auto" priority />
-        <h1 className="text-2xl font-extrabold tracking-tight">Sign in</h1>
-        <p className="mb-6 mt-1 text-muted">We’ll email you a link. No password needed.</p>
-        <Suspense>
-          <Form searchParams={props.searchParams} />
-        </Suspense>
-      </div>
-    </main>
+    <PublicShell>
+      <Suspense>
+        <Form searchParams={props.searchParams} />
+      </Suspense>
+      <p className="mt-6 border-t border-line pt-4 text-sm text-muted">
+        New here?{" "}
+        <Link href="/" className="font-semibold text-ink underline underline-offset-2">
+          Start with one question
+        </Link>
+        . Supplier?{" "}
+        <Link href="/join/supplier" className="font-semibold text-ink underline underline-offset-2">
+          Apply to join the panel
+        </Link>
+        .
+      </p>
+    </PublicShell>
   );
 }

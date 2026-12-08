@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageHeader, Skeleton } from "@/components/ui";
-import { requireSession } from "@/lib/session";
+import { requireCustomer } from "@/lib/session";
 import { NewRequestWizard } from "./wizard";
 
 export const metadata: Metadata = { title: "New request" };
 
 async function Wizard() {
-  await requireSession();
+  await requireCustomer();
   return <NewRequestWizard />;
 }
 

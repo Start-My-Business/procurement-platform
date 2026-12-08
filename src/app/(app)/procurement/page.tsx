@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ButtonLink, Card, CardHeader, PageHeader, Skeleton, Stat } from "@/components/ui";
+import { ButtonLink, Card, CardHeader, Notice, PageHeader, Skeleton, Stat } from "@/components/ui";
+import { comingSoonNote } from "@/lib/platform/domain";
 import { gbp, metrics, stage, todos } from "@/lib/procurement/domain";
 import { getRepo } from "@/lib/procurement/repo";
-import { requireSession } from "@/lib/session";
+import { requireCustomer } from "@/lib/session";
 import { RequestsTable } from "./_components/requests-table";
 
 export const metadata: Metadata = { title: "Procurement" };
 
 async function Overview() {
-  const repo = await getRepo(await requireSession());
+  const repo = await getRepo(await requireCustomer());
   const [requests, suppliers] = await Promise.all([repo.listRequests(), repo.listSuppliers()]);
   const m = metrics(requests);
   const todo = todos(requests);
@@ -72,7 +73,13 @@ async function Overview() {
   );
 }
 
-export default function ProcurementPage() {
+// After the front-door question: explain that their own route (toolkit or audit) is on its way.
+async function StartNote({ searchParams }: { searchParams: PageProps<"/procurement">["searchParams"] }) {
+  const note = comingSoonNote((await searchParams).start);
+  return note ? <div className="mb-6"><Notice tone="brand">{note}</Notice></div> : null;
+}
+
+export default function ProcurementPage(props: PageProps<"/procurement">) {
   return (
     <>
       <PageHeader
@@ -80,6 +87,9 @@ export default function ProcurementPage() {
         sub="How your purchases are doing on time, cost, quality and satisfaction."
         action={<ButtonLink href="/procurement/new">New request</ButtonLink>}
       />
+      <Suspense>
+        <StartNote searchParams={props.searchParams} />
+      </Suspense>
       <Suspense fallback={<div className="space-y-6"><Skeleton className="h-28" /><Skeleton className="h-80" /></div>}>
         <Overview />
       </Suspense>

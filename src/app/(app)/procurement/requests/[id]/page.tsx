@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Badge, Button, Card, CardHeader, Notice, Skeleton, Table } from "@/components/ui";
 import { CRITERIA, formatDate, gbp, normaliseWeights, scoreQuotes, stage, timeStatus } from "@/lib/procurement/domain";
 import { getRepo } from "@/lib/procurement/repo";
-import { requireSession } from "@/lib/session";
+import { requireCustomer } from "@/lib/session";
 import { awardAction, cancelAction } from "../../actions";
 import { CompleteForm, MilestoneList, RecordQuoteForm } from "./forms";
 
@@ -20,7 +20,7 @@ function List({ title, items }: { title: string; items: string[] }) {
 
 async function RequestDetail({ params, searchParams }: PageProps<"/procurement/requests/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const repo = await getRepo(await requireSession());
+  const repo = await getRepo(await requireCustomer());
   const [r, suppliers] = await Promise.all([repo.getRequest(id), repo.listSuppliers()]);
   if (!r) notFound();
 
