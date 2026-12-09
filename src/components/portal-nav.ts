@@ -14,7 +14,14 @@ export const CUSTOMER_NAV: NavItem[] = [
       { label: "Approved suppliers", href: "/procurement/suppliers" },
     ],
   },
-  { label: "Business health audit" },
+  {
+    label: "Business health audit",
+    href: "/health-audit",
+    children: [
+      { label: "Overview", href: "/health-audit" },
+      { label: "Latest results", href: "/health-audit/results" },
+    ],
+  },
   { label: "AI concierge" },
   { label: "Startup toolkit" },
 ];
@@ -54,6 +61,7 @@ export const STAFF_NAV: NavItem[] = [
       { label: "Requests", href: "/staff/requests" },
       { label: "Standard packages", href: "/staff/packages" },
       { label: "Markup", href: "/staff/markup" },
+      { label: "Health audits", href: "/staff/audits" },
       { label: "Event log", href: "/staff/events" },
       { label: "Email outbox", href: "/staff/outbox" },
     ],

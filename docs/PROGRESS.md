@@ -227,18 +227,145 @@ supplier from sign-up to matching pool.
   in P2-1.
 
 ## Phase 3: Existing-business route
-Status: not started
+Status: **built, waiting for review. Not verified with real sign-in. Not committed.** Decisions
+P3-1 to P3-24 and conflicts C19 to C21 are in `docs/DECISIONS.md`. Migrations:
+`supabase/migrations/20261211000000_health_audit.sql` and `20261212000000_website_fixes.sql`
+(not yet applied anywhere).
 
-- [ ] Health audit landing (audit, or skip to procurement)
-- [ ] GDPR consent gate (declining blocks the audit, not procurement)
-- [ ] Company lookup and confirmation
-- [ ] 18-source public audit, each source marked live, mocked or planned
-- [ ] Pillar health score, findings, quick wins and 90-day plan
-- [ ] Deepen audit: Xero, QuickBooks, open banking, document upload; full financial and contract audit
-- [ ] Service needs feed procurement (pre-scoped package or request)
+- [x] Health audit landing (`/health-audit`): run the free audit, or skip to procurement. Open
+      **without an account** (product owner's decision, P3-2); "already trading" on the front door
+      goes straight there
+- [x] GDPR consent gate: the prototype's "Your data, your choice" notice, stored with its wording
+      and version; declining blocks the audit (in the database too) and offers procurement;
+      withdrawing deletes the audit data
+- [x] Company lookup and confirmation: search by name or number, Companies House details,
+      heads-up flags; other countries typed by hand (P3-5); a labelled sample company without a key
+- [x] 18 sources, each marked checked, sample data, not checked or not available yet (P3-1). Real
+      checks: Companies House (status, accounts and confirmation deadlines, directors, PSCs,
+      charges, insolvency, SEIS age signal), website (reachable, HTTPS and certificate expiry,
+      HSTS, legal disclosures, cookie consent against trackers, privacy policy, mobile, search
+      basics, structured data, lead capture), DNS (SPF, DMARC, MX)
+- [x] Pillar health score (8 pillars from the prototype; unscored without data, P3-3), Claude or
+      template summary, quick wins, detailed findings by pillar, 90-day plan
+- [x] Deepen the audit (signed in): accounts and contracts read by Claude and checked by the owner,
+      or typed without Claude (files not kept); Xero, QuickBooks and open banking as labelled
+      sample data in demo mode and "Request access" otherwise (P3-8); re-run keeps earlier audits
+      and each finding's progress
+- [x] Service needs feed procurement: "Let SMB handle this" on each finding orders the service's
+      standard package or opens the request wizard filled in from the finding; the request is
+      linked, the finding shows "SMB is on it" and is marked done when the job is signed off
+- [x] Signing up keeps a signed-out audit (moved into the new business with its consent)
+- [x] **SEO crawl** (added 9 Dec 2026 at the product owner's request, P3-18): up to 10 pages,
+      robots.txt, sitemap and link checks; every issue listed on a new SEO tab; one check per area
+      in Digital Presence
+- [x] **SEO fixes through WordPress** (P3-19 to P3-25): the owner connects WordPress in one click
+      (WordPress's own approval screen, in a popup) or with an application password (encrypted,
+      revocable); the "Let SMB fix some of your SEO issues" card shows on the Overview and SEO tabs; Claude suggests alt text for images that have
+      none (file name or blank without Claude); the owner edits, ticks and applies up to 10% of the
+      issues (staff setting, placeholder); every fix can be undone; demo mode simulates it
+- [x] Staff "Health audits" page; audit runs and claims in the event log; daily clean-up of
+      expired signed-out audits
+- [ ] **Verified with real sign-in** on a Supabase project, and with a real Companies House key
+- [ ] Open banking / Xero / QuickBooks connections (needs a provider, B5)
+- [ ] **SEO fixes against a real WordPress site** with a real application password (tested only
+      against a fake WordPress in unit tests, and API discovery against wordpress.org/news)
 
 **Done when:** an owner can go from "already trading" to an awarded job, and declining consent
 blocks the audit but still allows procurement.
+
+### Verification (9 Dec 2026)
+- `npm run check`: type-check, lint and 267 tests pass: 126 database tests (25 new for the audit)
+  and 141 unit tests (64 new: every audit check, scoring, quick wins, plan, carry-over, the 18
+  sources, and the website reader and its address guard).
+- `npm run build`: passes.
+- Database tests (PGlite, all migrations + seed): no audit saved and no evidence added without
+  consent; **declining blocks the audit while an RFQ can still be sent**; only the business itself
+  (a customer) can save its audit; nobody writes audits or findings directly; another business,
+  a supplier or a visitor can't read it, staff can; a finding links only to the business's own
+  request (not even through a re-run) and is closed when that job is signed off; a visitor's audit
+  is reachable only with their key, which is never stored, always starts with open findings,
+  expires after 30 days and is limited to 5 an hour; withdrawing deletes audits (and evidence) but
+  not requests; claiming on sign-up moves the audit and consent, only into the claimant's own
+  business, once; rate limits; clean-up only by the scheduled run; customers still can't read
+  supplier prices or markup.
+- Website reader against real sites: gov.uk and example.com read correctly (redirects, certificate
+  days, HSTS, SPF, DMARC, MX); `localhost`, `127.0.0.1`, `169.254.169.254`, a non-standard
+  port, and public names that resolve to loopback (`localtest.me`, `127.0.0.1.nip.io`) are all
+  refused; a missing domain gets a plain message.
+- Browser walk-through against the production build in demo mode (21 steps, all pass, no console
+  or server errors), each persona in its own browser: "already trading" goes to the audit with no
+  login; the consent notice; **a visitor and a signed-in customer each decline, can't reach the
+  search or confirm pages, and still raise a request**; a visitor agrees, finds the (sample)
+  company with heads-up flags, is refused private website addresses, runs the audit with real
+  checks of example.com, and sees the score, honest source list, findings, plan and the sign-up
+  prompts; another browser can't open it; signing up keeps it in the new portal; typed accounts,
+  a contract and a sample bank feed add net liabilities, debtor days (with cash freed worked out
+  from their figures), an auto-renewal alert and overlapping subscriptions on a re-run; **"Let SMB
+  handle this" orders the website package from a finding, the job is awarded to Pixel & Post,
+  delivered, signed off, and the finding shows Done**; "customise" opens the wizard filled in and
+  sends an RFQ linked to the finding; staff see the audit and the events; withdrawing deletes the
+  audit and keeps the request; an Irish business is entered by hand and isn't scored without data;
+  the lookup limit kicks in.
+- The Phase 1 (34 steps) and Phase 2 (19 steps) walk-throughs still pass.
+- Fixed during verification: negative amounts showed as "£-2,000" (now "-£2,000", everywhere);
+  refused audit attempts counted towards the hourly limit; company lookups from the confirm page
+  weren't limited; someone who had declined and came back didn't see that, or the way to
+  procurement.
+- Not yet checked: the migration on a hosted Supabase project, real sign-ins, a real Companies
+  House key, Claude reading real accounts and contracts, and the scheduled clean-up.
+
+### Verification of the SEO crawl and WordPress fixes (9 Dec 2026)
+- `npm run check`: type-check, lint and 310 tests pass: 139 database tests (13 new) and 171 unit
+  tests (30 new).
+- `npm run build`: passes.
+- Unit tests: every SEO issue kind, robots.txt and sitemap reading, entity decoding, the 10%
+  allowance (at least 1, safe fixes only, home page first), alt text from file names; encryption
+  (wrong key and tampering refused); the WordPress connector against a fake WordPress: API
+  discovery (never on another site), login and Editor check, finding an image by any of its
+  sizes, adding alt without touching anything else, **all-or-nothing apply, exact undo, and
+  refusing to overwrite or undo anything edited in WordPress since**.
+- Database tests: only staff change the fix share (0 to 100%); connecting needs consent, a
+  customer business of your own and HTTPS, one per business; the encrypted password is readable by
+  the business's members only (not staff, not other businesses) and never reaches the event log;
+  fixes only for your own audits, start as suggestions, can't be rewritten or deleted; withdrawing
+  consent disconnects and drops pending fixes but keeps the record of changes made.
+- Live crawls: gov.uk, wordpress.org, bbc.co.uk, python.org, apache.org, paulgraham.com and
+  example.com, each within about 20 seconds; sitemaps and robots.txt found where they exist.
+- Browser walk-through in demo mode (16 steps, passing 3 runs in a row) on paulgraham.com: the
+  crawl runs; findings show one SEO check per area; the SEO tab lists every issue; visitors are
+  asked to sign up; after sign-up the allowance is 10% of the issues; connecting refuses another
+  site and plain HTTP; suggestions appear unticked; nothing ticked means nothing applied; an
+  edited and a suggested fix are applied and shown with before and after, labelled simulated;
+  undo; the SEO tab marks fixed issues; another business can't see them; staff lower the share to
+  1% and the owner is stopped at the new limit; disconnecting keeps the record of fixes made.
+- The Phase 3 walk-through (21 steps) still passes.
+- Fixed during verification: confirmation messages vanished when the form was replaced (connect,
+  disconnect, undo now show them on the page); a stray control character broke sitemap detection;
+  numeric HTML entities (`&#124;`) showed in titles; a brief DNS failure failed the whole audit
+  (now retried once); redirects could have carried a password to another site (now stripped).
+
+### Known behaviour
+- Without `COMPANIES_HOUSE_API_KEY` every search returns the same labelled sample company.
+- Visitors share limits per address, so several people behind one office connection share them.
+- Claude's summary is used only if it adds no £ amounts beyond the findings; otherwise the template.
+- The SEO crawl adds up to about 20 seconds to an audit of a slow site.
+- Images from a theme or page builder (Elementor, Divi) aren't in WordPress's media library or page
+  content, so the connector reports them as "needs fixing by hand".
+- Caching plugins can hide a fix on the live page for a while; the fixed list says so.
+- One-click WordPress connection needs SMB on HTTPS; on `http://localhost` use the application
+  password option (demo mode simulates the approval).
+
+### One-click connection and the Overview card (9 Dec 2026)
+- `npm run check`: 312 tests pass (2 new: finding WordPress's approval screen on the same site
+  only, and the approval link). `npm run build` passes.
+- Against real sites (read-only): wordpress.org/news and make.wordpress.org/core advertise their
+  approval screens, and the connector finds them.
+- Browser walk-through (18 steps, all pass): the fix card shows on the Overview for visitors
+  (sign up) and customers (Connect WordPress); **a real click opens the WordPress popup, the
+  (simulated) approval comes back, the popup closes and the page shows the connection**; with
+  popups blocked the same window goes and comes back; a forged answer is refused; the application
+  password option still connects.
+- Not yet checked: approving on a real WordPress site, which needs SMB served over HTTPS.
 
 ## Phase 4: Startup route
 Status: not started

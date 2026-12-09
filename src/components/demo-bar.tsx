@@ -3,15 +3,15 @@
 import { Suspense } from "react";
 import { switchDemoPersonaAction } from "@/app/account/actions";
 import { isDemoMode } from "@/lib/env";
-import { demoState } from "@/lib/platform/demo-store";
+import { DEMO_VISITOR, demoState } from "@/lib/platform/demo-store";
 import { getSession } from "@/lib/session";
 import { cx } from "./ui";
 
 async function Personas() {
-  const current = (await getSession())?.demoPersonaId;
+  const current = (await getSession())?.demoPersonaId ?? DEMO_VISITOR;
   return (
     <form action={switchDemoPersonaAction} className="flex flex-wrap items-center gap-1.5">
-      {demoState().personas.map((p) => (
+      {[...demoState().personas, { id: DEMO_VISITOR, label: "Signed out (visitor)" }].map((p) => (
         <button
           key={p.id}
           name="persona"

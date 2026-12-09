@@ -1,4 +1,5 @@
 import "server-only";
+import { claimVisitorAudit } from "@/lib/audit/claim";
 import type { Session } from "@/lib/session";
 import { homeFor, startFor } from "./domain";
 import { takeHeldStage } from "./front-door";
@@ -7,7 +8,8 @@ import { welcomeNewSupplier } from "./supplier-onboarding";
 
 /**
  * The page a signed-in person should land on, doing any first-visit work on the way:
- * saving a front-door answer given before sign-up, and welcoming a new supplier.
+ * saving a front-door answer given before sign-up, keeping a health audit run before sign-up,
+ * and welcoming a new supplier.
  *
  * Server Actions must redirect straight to this page, never to /home: /home is a Route
  * Handler, and redirecting an action there leaves the browser's address on /home, so the
@@ -18,6 +20,12 @@ export async function landingFor(session: Session): Promise<string> {
 
   if (session.orgType === "customer") {
     const profile = await repo.getCustomerProfile();
+    // A health audit run before signing up comes with them (docs/DECISIONS.md, P3-2).
+    if (await claimVisitorAudit(session)) {
+      const held = await takeHeldStage();
+      if (!profile?.stage) await repo.setBusinessStage(held ?? "trading");
+      return "/health-audit/results";
+    }
     if (!profile?.stage) {
       const held = await takeHeldStage();
       if (held) {

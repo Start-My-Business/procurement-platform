@@ -28,10 +28,14 @@ const LIST_FIELDS = [
 ] as const;
 type ListKey = (typeof LIST_FIELDS)[number][0];
 
-export function NewRequestWizard() {
+/** Started from a health audit finding: the brief is filled in and the request is linked to it. */
+export type FromFinding = { findingId: string; title: string; brief: Brief; packages: PackageOffer[] | null };
+
+export function NewRequestWizard({ fromFinding }: { fromFinding?: FromFinding } = {}) {
   const [step, setStep] = useState(1);
-  const [brief, setBrief] = useState<Brief>({ category: "", need: "", budget: "", neededBy: "" });
-  const [packages, setPackages] = useState<PackageOffer[] | null>(null);
+  const [brief, setBrief] = useState<Brief>(fromFinding?.brief ?? { category: "", need: "", budget: "", neededBy: "" });
+  const [packages, setPackages] = useState<PackageOffer[] | null>(fromFinding?.packages ?? null);
+  const findingId = fromFinding?.findingId ?? null;
   const [base, setBase] = useState<PackageOffer | null>(null);
   const [scope, setScope] = useState<DraftScope | null>(null);
   // The list fields are edited as text (one item per line) and turned into lists when used.
@@ -113,7 +117,7 @@ export function NewRequestWizard() {
       if (!scope) return;
       setError(null);
       const invites = matches.filter((m) => picks[m.supplierId]).map((m) => ({ supplierId: m.supplierId, fit: m.fit, reason: m.reason }));
-      const res = await createRequestAction({ brief, scope, packageId: base?.id ?? null, invites, quoteDeadline: deadline, message });
+      const res = await createRequestAction({ brief, scope, packageId: base?.id ?? null, invites, quoteDeadline: deadline, message, findingId });
       if (res?.error) setError(res.error);
     });
 
@@ -133,6 +137,11 @@ export function NewRequestWizard() {
         ))}
       </ol>
 
+      {fromFinding && (
+        <Notice tone="brand">
+          From your health audit: <b>{fromFinding.title}</b>. We’ve filled in the details; check them before you continue.
+        </Notice>
+      )}
       {note && <Notice>{note}</Notice>}
       {error && (
         <div role="alert">
@@ -199,7 +208,7 @@ export function NewRequestWizard() {
                         {p.acceptance.length > 0 && <p className="mt-2 text-[13px] text-muted">Done when: {p.acceptance.join("; ")}</p>}
                       </details>
                       <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                        <ButtonLink href={`/procurement/new/order/${p.id}`}>Order for {gbp(p.price)}</ButtonLink>
+                        <ButtonLink href={`/procurement/new/order/${p.id}${findingId ? `?finding=${encodeURIComponent(findingId)}` : ""}`}>Order for {gbp(p.price)}</ButtonLink>
                         <Button variant="secondary" onClick={() => customise(p)}>Customise scope</Button>
                         <span className="text-[13px] text-muted">Delivered by {p.supplierName}</span>
                       </div>

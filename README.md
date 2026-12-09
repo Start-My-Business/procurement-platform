@@ -46,6 +46,11 @@ app with breakpoints in both server and browser code.
    - Under **Authentication → URL Configuration**, add `http://localhost:3000/auth/callback`
      (plus your production URL later) to the redirect URLs.
 2. **Get a Claude API key** at https://console.anthropic.com.
+   For the business health audit, also get a free **Companies House API key** ("REST" key) at
+   https://developer.company-information.service.gov.uk. Without it, company lookups return one
+   clearly labelled sample company; the website and email checks are real either way.
+   To let owners connect WordPress for SEO fixes, set **CONNECTOR_SECRET_KEY** to a long random
+   string (it encrypts their application passwords). Without it, connecting is turned off.
 3. `cp .env.example .env.local` and fill in the values.
 4. Restart `npm run dev`. You'll now sign in with an emailed link. The first sign-in creates
    your business automatically: a customer business from the home page, or a supplier account
@@ -59,7 +64,8 @@ compliance documents) and adds a sample request for a customer.
 **Supplier compliance reminders** run once a day from `GET /api/cron/compliance`. Set
 `CRON_SECRET` and `SUPABASE_SECRET_KEY`, and have your scheduler send
 `Authorization: Bearer <CRON_SECRET>` (Vercel Cron does this for you). Staff can also send due
-reminders from the Suppliers page.
+reminders from the Suppliers page. The same run deletes signed-out health audits older than 30
+days.
 
 ## Project layout
 
@@ -67,6 +73,11 @@ reminders from the Suppliers page.
 src/
   app/
     page.tsx                  Front door: "Is your business new, or already trading?"
+    health-audit/             Business health audit, open without an account: consent, find the
+                              company, confirm, results (overview and quick wins, detailed
+                              findings, SEO, 90-day plan, deepen), a page per finding ("Let SMB
+                              handle this"), results/[id]/fixes (SEO fixes: approve, apply,
+                              undo), deepen/ (accounts, contracts, connections, website)
     welcome/                  The same question for signed-in customers who haven't answered
     join/supplier/            Supplier sign-up (pending until staff approve); ?email= from an
                               invitation fills in the address
@@ -76,11 +87,11 @@ src/
                               packages, fee and terms, compliance documents, Code of Conduct,
                               performance (KPI targets)
     staff/                    Staff console: supplier compliance (list, and [id]/ to verify,
-                              approve, suspend), customer monitoring, requests, packages,
-                              markup, event log, email outbox
+                              approve, suspend), customer monitoring, health audits, requests,
+                              packages, markup, event log, email outbox
     files/terms/[id]/         Serves a supplier's terms PDF to people allowed to read it
     files/compliance/[id]/    Serves a compliance document to its supplier and to staff
-    api/cron/compliance/      Daily expiry reminders (needs CRON_SECRET)
+    api/cron/compliance/      Daily expiry reminders and audit clean-up (needs CRON_SECRET)
     (app)/                    Customer portal: sidebar layout + modules
       procurement/
         page.tsx              Overview: on-time %, budget, quality, to-dos, pipeline
@@ -98,6 +109,7 @@ src/
   components/procurement.tsx  Procurement pieces shared by the customer and supplier portals
   components/compliance.tsx   Compliance checklist rows, documents table, KPI targets
   content/supplier-code-v1.ts The Supplier Code of Conduct text (version 1.0)
+  content/audit-consent-v1.ts The health audit's data notice ("Your data, your choice")
   components/app-shell.tsx    Portal frame (sidebar, account box); menus in portal-nav.ts
   lib/
     procurement/domain.ts     Business rules (scoring, markup, statuses, metrics), unit tested
@@ -113,6 +125,19 @@ src/
                               targets, customer monitoring; unit tested
     compliance/repo.ts        Data access for supplier compliance: Supabase and demo versions
     compliance/reminders.ts   Sends due expiry reminders (staff button and the daily run)
+    audit/domain.ts           Health audit rules: every check, pillar scores, findings, quick
+                              wins, the 90-day plan; unit tested
+    audit/sources.ts          The 18 sources and what was really checked for each
+    audit/companies-house.ts  Companies House lookups (live with a key, labelled sample without)
+    audit/website.ts          Reads the owner's website and DNS, and crawls up to 10 pages for
+                              SEO, with a guard against private addresses; unit tested
+    audit/seo.ts              Every SEO issue on the crawled pages (18 kinds); unit tested
+    audit/wordpress.ts        The WordPress connector: finds an image, adds missing alt text,
+                              undoes it; unit tested against a fake WordPress
+    audit/fixes.ts, crypto.ts Suggest, apply and undo SEO fixes; encrypting the saved password
+    audit/run.ts, ai.ts       Runs an audit; Claude summary and document reading, with fallbacks
+    audit/repo.ts             Data access for audits: Supabase (business or visitor) and demo
+    audit/visitor.ts          The signed-out visitor's audit key (cookie) and claim on sign-up
     platform/domain.ts        Organisation types, the front-door answer, where each person lands
     platform/repo.ts          Customer profile, supplier entry, events, consents, staff lists
     email/                    Sending email: Resend, or a log-only outbox without a key
@@ -124,6 +149,10 @@ supabase/
   tests/procurement.test.ts   Procurement rules in the database: prices, terms, every path
   tests/compliance.test.ts    Supplier compliance in the database: documents, approval, and
                               who can be matched
+  tests/health-audit.test.ts  Health audit in the database: consent gate, visitor keys, claim
+                              on sign-up, who sees what, findings closed on sign-off, limits
+  tests/website-fixes.test.ts The WordPress connection and SEO fixes: who connects, who reads
+                              the password, the fix share, undo, withdrawal
   seed.sql                    Sample (placeholder) suppliers
   dev-roles.sql               Make your own sign-ins staff, supplier and customer
 ```

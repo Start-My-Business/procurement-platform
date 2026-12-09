@@ -727,3 +727,5 @@ export function demoProcurement(session: Session) {
 
 /** Demo mode: which business owns a request (for notifications only). */
 export const demoRequestOrg = (requestId: string) => store().requests.find((r) => r.id === requestId)?.orgId;
+/** For the health audit: a finding is done once the job raised for it is signed off. */
+export const demoRequestStatus = (requestId: string) => store().requests.find((r) => r.id === requestId)?.status ?? null;

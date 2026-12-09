@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import * as z from "zod/v4";
 import { isDemoMode } from "@/lib/env";
-import { DEMO_PERSONA_COOKIE, demoState } from "@/lib/platform/demo-store";
+import { DEMO_PERSONA_COOKIE, DEMO_VISITOR, demoState } from "@/lib/platform/demo-store";
 import { landingFor } from "@/lib/platform/landing";
 import { ACTIVE_ORG_COOKIE, getSession, requireSession } from "@/lib/session";
 
@@ -23,6 +23,10 @@ export async function switchOrgAction(form: FormData) {
 export async function switchDemoPersonaAction(form: FormData) {
   if (!isDemoMode) throw new Error("Only available in demo mode.");
   const id = z.string().min(1).parse(form.get("persona"));
+  if (id === DEMO_VISITOR) {
+    (await cookies()).set(DEMO_PERSONA_COOKIE, id, cookieOptions);
+    redirect("/");
+  }
   if (!demoState().personas.some((p) => p.id === id)) throw new Error("Unknown persona.");
   (await cookies()).set(DEMO_PERSONA_COOKIE, id, cookieOptions);
   redirect(await landingFor((await getSession({ demoPersonaId: id }))!));

@@ -12,8 +12,9 @@ import { orderPackageAction } from "../../../actions";
 
 export const metadata: Metadata = { title: "Confirm your order" };
 
-async function Order({ params }: { params: Promise<{ packageId: string }> }) {
+async function Order({ params, searchParams }: { params: Promise<{ packageId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { packageId } = await params;
+  const finding = (await searchParams).finding;
   const session = await requireCustomer();
   const repo = await getRepo(session);
   const pkg = (await repo.listPackages()).find((p) => p.id === packageId);
@@ -61,6 +62,7 @@ async function Order({ params }: { params: Promise<{ packageId: string }> }) {
 
         <ActionForm action={orderPackageAction} className="space-y-4">
           <input type="hidden" name="packageId" value={pkg.id} />
+          {typeof finding === "string" && <input type="hidden" name="findingId" value={finding} />}
           {current.terms ? (
             <Card>
               <CardHeader title="Supplier’s terms of business" sub={`${s?.name ?? pkg.supplierName} · v${current.terms.version}`} />
@@ -105,7 +107,7 @@ async function Order({ params }: { params: Promise<{ packageId: string }> }) {
   );
 }
 
-export default function OrderPage({ params }: PageProps<"/procurement/new/order/[packageId]">) {
+export default function OrderPage({ params, searchParams }: PageProps<"/procurement/new/order/[packageId]">) {
   return (
     <>
       <PageHeader title="Confirm your order" sub="Standard scope at the pre-agreed price, so no quotes are needed." />
@@ -113,7 +115,7 @@ export default function OrderPage({ params }: PageProps<"/procurement/new/order/
         <Tracker steps={["Choose", "Confirm"]} index={1} />
       </div>
       <Suspense fallback={<Skeleton className="h-96" />}>
-        <Order params={params} />
+        <Order params={params} searchParams={searchParams} />
       </Suspense>
     </>
   );

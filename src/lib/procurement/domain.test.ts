@@ -58,6 +58,7 @@ describe("money and markup", () => {
     expect(gbp(1234567)).toBe("£1,234,567");
     expect(gbp(560.87)).toBe("£560.87");
     expect(gbp(null)).toBe("—");
+    expect(gbp(-2000)).toBe("-£2,000");
   });
 
   it("adds markup to the nearest pound and takes it off to the penny", () => {

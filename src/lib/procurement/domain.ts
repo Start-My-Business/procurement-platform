@@ -206,7 +206,8 @@ export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b.sl
 export const gbp = (n: number | null | undefined) => {
   if (n == null || Number.isNaN(n)) return "—";
   const whole = Math.abs(n - Math.round(n)) < 0.005;
-  return "£" + n.toLocaleString("en-GB", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
+  // A minus goes before the pound sign: -£2,000, not £-2,000.
+  return (n < 0 ? "-£" : "£") + Math.abs(n).toLocaleString("en-GB", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
 };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const formatDate = (iso: string | null | undefined) => {

@@ -220,12 +220,15 @@ export function Disclosure({ summary, children, open }: { summary: ReactNode; ch
   );
 }
 
-/** A compliance score out of 100 in a ring (supplier-compliance.html): green 90+, amber 70+, red below. */
-export function ScoreRing({ score, size = "md" }: { score: number; size?: "sm" | "md" | "lg" }) {
-  const color = score >= 90 ? "border-good text-good" : score >= 70 ? "border-warn text-warn" : "border-bad text-bad";
+/**
+ * A score out of 100 in a ring. Compliance (supplier-compliance.html): green 90+, amber 70+.
+ * Business health (health-audit.html): pass good={75} warn={50}.
+ */
+export function ScoreRing({ score, size = "md", good = 90, warn = 70, label = "Compliance score" }: { score: number; size?: "sm" | "md" | "lg"; good?: number; warn?: number; label?: string }) {
+  const color = score >= good ? "border-good text-good" : score >= warn ? "border-warn text-warn" : "border-bad text-bad";
   const dims = { sm: "size-11 text-base border-[3px]", md: "size-16 text-xl border-4", lg: "size-20 text-2xl border-[5px]" }[size];
   return (
-    <div role="img" aria-label={`Compliance score ${score} out of 100`} className={cx("grid shrink-0 place-items-center rounded-full font-extrabold", color, dims)}>
+    <div role="img" aria-label={`${label} ${score} out of 100`} className={cx("grid shrink-0 place-items-center rounded-full font-extrabold", color, dims)}>
       {score}
     </div>
   );
@@ -267,5 +270,33 @@ export function StatLink({ label, value, tone, href, active }: { label: string; 
       </div>
       <div className={cx("mt-1 text-[28px] font-extrabold tracking-tight", color)}>{value}</div>
     </Link>
+  );
+}
+
+/** Green / amber / red, with the word as well as the colour. */
+export function StatusDot({ status, label }: { status: "green" | "amber" | "red"; label?: string }) {
+  const c = { green: "bg-good", amber: "bg-warn", red: "bg-bad" }[status];
+  const word = label ?? { green: "OK", amber: "Check", red: "Action needed" }[status];
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold">
+      <span aria-hidden className={cx("inline-block size-2.5 rounded-full", c)} />
+      {word}
+    </span>
+  );
+}
+
+/** A 0-100 bar: green 75+, amber 50+, red below (health-audit.html). Null shows "Not scored yet". */
+export function ScoreBar({ score, label }: { score: number | null; label: string }) {
+  const c = score == null ? "" : score >= 75 ? "bg-good" : score >= 50 ? "bg-warn" : "bg-bad";
+  return (
+    <div>
+      <div className="flex justify-between text-[13px]">
+        <span className="font-semibold">{label}</span>
+        <span className={score == null ? "text-muted" : "font-semibold"}>{score == null ? "Not scored yet" : `${score}/100`}</span>
+      </div>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-tile-2" role="img" aria-label={score == null ? `${label}: not scored yet` : `${label}: ${score} out of 100`}>
+        {score != null && <div className={cx("h-full rounded-full", c)} style={{ width: `${Math.max(3, score)}%` }} />}
+      </div>
+    </div>
   );
 }

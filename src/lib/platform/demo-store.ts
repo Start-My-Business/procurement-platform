@@ -10,6 +10,8 @@ export type DemoOrg = { id: string; name: string; type: OrgType; stage: Business
 export type DemoPersona = { id: string; label: string; userId: string; email: string; orgId: string; role: MemberRole };
 
 export const DEMO_PERSONA_COOKIE = "smb_demo_as";
+/** Demo mode: "viewing as" nobody, to try what signed-out visitors see (the public health audit). */
+export const DEMO_VISITOR = "visitor";
 
 const daysAgo = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
 
@@ -55,6 +57,16 @@ export function addDemoSupplierApplicant(p: { businessName: string; email: strin
   }
   demoSetContact(supplierId, p.email);
   const persona: DemoPersona = { id: `applicant-${n}`, label: `New supplier: ${name}`, userId: `demo-applicant-${n}`, email: p.email, orgId: org.id, role: "owner" };
+  demoState().personas.push(persona);
+  return persona;
+}
+
+/** A new customer signing up in demo mode (e.g. a visitor keeping their health audit). */
+export function addDemoCustomer(p: { businessName: string; email: string }): DemoPersona {
+  const n = demoState().personas.length + 1;
+  const org: DemoOrg = { id: `demo-cust-${n}`, name: p.businessName || "My business", type: "customer", stage: null, createdAt: new Date().toISOString() };
+  demoState().orgs.push(org);
+  const persona: DemoPersona = { id: `new-customer-${n}`, label: `New customer: ${org.name}`, userId: `demo-new-customer-${n}`, email: p.email, orgId: org.id, role: "owner" };
   demoState().personas.push(persona);
   return persona;
 }

@@ -5,7 +5,7 @@
 // With JavaScript, submit through a transition instead of React's form action, because React
 // clears a form after its action runs, even when the action returned an error, and people
 // would lose what they typed or ticked. The form is cleared only after a success.
-import { createContext, startTransition, useActionState, useContext, useEffect, useRef, type ChangeEvent, type ComponentProps, type FormEvent, type ReactNode } from "react";
+import { createContext, startTransition, useActionState, useContext, useEffect, useRef, useState, type ChangeEvent, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Button, Input, Notice } from "./ui";
 
@@ -89,5 +89,36 @@ export function SubmitButton({
     <Button type="submit" variant={variant} size={size} name={name} value={value} disabled={pending} className={className}>
       {pending && pendingLabel ? pendingLabel : children}
     </Button>
+  );
+}
+
+/** While the form is being sent, a list of steps ticking over (the audit's "Auditing…" screen). */
+export function PendingSteps({ title, steps, note }: { title: string; steps: string[]; note?: string }) {
+  const ctxPending = useContext(PendingContext);
+  const formPending = useFormStatus().pending;
+  const pending = ctxPending || formPending;
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (!pending) return;
+    const t = setInterval(() => setI((n) => Math.min(n + 1, steps.length - 1)), 1400);
+    return () => {
+      clearInterval(t);
+      setI(0);
+    };
+  }, [pending, steps.length]);
+  if (!pending) return null;
+  return (
+    <div role="status" aria-live="polite" className="mt-4 rounded-2xl border border-line p-5">
+      <p className="font-semibold">{title}</p>
+      <ol className="mt-3 space-y-1.5 text-sm">
+        {steps.map((s, n) => (
+          <li key={s} className={n < i ? "text-good" : n === i ? "font-semibold" : "text-muted"}>
+            <span aria-hidden className="mr-2 inline-block w-4">{n < i ? "✓" : n === i ? "…" : ""}</span>
+            {s}
+          </li>
+        ))}
+      </ol>
+      {note && <p className="mt-3 text-[13px] text-muted">{note}</p>}
+    </div>
   );
 }

@@ -15,6 +15,11 @@ export const env = {
   // Placeholder sender until SMB verifies a sending domain (docs/DECISIONS.md, P0-7).
   emailFrom: process.env.EMAIL_FROM || "Start My Business <no-reply@example.com>",
   staffEmail: process.env.SMB_STAFF_EMAIL ?? "",
+  // Server only. Free key from the Companies House developer hub. Without it, the business health
+  // audit uses a labelled sample company.
+  companiesHouseKey: process.env.COMPANIES_HOUSE_API_KEY ?? "",
+  /** Encrypts website connection passwords at rest (src/lib/audit/crypto.ts). */
+  connectorSecretKey: process.env.CONNECTOR_SECRET_KEY ?? "",
 };
 
 /** Without Supabase settings the app runs in demo mode: no login, sample data kept in memory. */

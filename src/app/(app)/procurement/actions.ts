@@ -10,6 +10,7 @@ import { compareTerms, draftScope, explainQuotes, matchSuppliers, type AiResult,
 import { CATEGORIES, cleanWeights, scoreQuotes, today, type Match, type PackageOffer, type Supplier } from "@/lib/procurement/domain";
 import { notify } from "@/lib/procurement/notify";
 import { ActionError, getRepo, getTermsFile, type ProcurementRepo } from "@/lib/procurement/repo";
+import { linkFindingQuietly } from "@/lib/audit/link";
 import { requireCustomer, type Session } from "@/lib/session";
 
 const id = z.string().trim().min(1).max(64);
@@ -96,10 +97,12 @@ const SendSchema = z.object({
     .max(10),
   quoteDeadline: isoDate,
   message: z.string().trim().max(3000),
+  /** Raised from a health audit finding: link the request to it. */
+  findingId: id.nullable().optional(),
 });
 
 export async function createRequestAction(input: z.input<typeof SendSchema>): Promise<{ error?: string }> {
-  const { repo } = await customer();
+  const { session, repo } = await customer();
   const p = SendSchema.safeParse(input);
   if (!p.success) return { error: firstIssue(p.error) };
   if (p.data.quoteDeadline < today()) return { error: "The quote deadline can’t be in the past." };
@@ -127,14 +130,15 @@ export async function createRequestAction(input: z.input<typeof SendSchema>): Pr
     if (e instanceof ActionError) return { error: e.message };
     throw e;
   }
+  await linkFindingQuietly(session, p.data.findingId, requestId);
   await notify.rfqSent({ id: requestId, title: scope.title, category: brief.category, quoteDeadline: p.data.quoteDeadline }, p.data.invites.map((i) => i.supplierId));
   redirect(`/procurement/requests/${requestId}?sent=${p.data.invites.length}`);
 }
 
 // ---------- Ordering a standard package, and awarding a quote ----------
 export async function orderPackageAction(_: FormState, form: FormData): Promise<FormState> {
-  const { repo } = await customer();
-  const p = z.object({ packageId: id, acceptTerms: ticked, acceptEl: ticked }).safeParse(Object.fromEntries(form));
+  const { session, repo } = await customer();
+  const p = z.object({ packageId: id, acceptTerms: ticked, acceptEl: ticked, findingId: id.optional() }).safeParse(Object.fromEntries(form));
   if (!p.success) return { error: firstIssue(p.error) };
   let requestId: string;
   try {
@@ -143,6 +147,7 @@ export async function orderPackageAction(_: FormState, form: FormData): Promise<
     if (e instanceof ActionError) return { error: e.message };
     throw e;
   }
+  await linkFindingQuietly(session, p.data.findingId, requestId);
   const r = await repo.getRequest(requestId);
   if (r?.awardedTo) await notify.awarded({ id: r.id, title: r.title, standard: true }, r.awardedTo);
   redirect(`/procurement/requests/${requestId}?ordered=1`);

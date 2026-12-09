@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { isDemoMode } from "@/lib/env";
-import { DEMO_PERSONA_COOKIE, demoOrg, demoPersona, demoState } from "@/lib/platform/demo-store";
+import { DEMO_PERSONA_COOKIE, DEMO_VISITOR, demoOrg, demoPersona, demoState } from "@/lib/platform/demo-store";
 import { pickMembership, PORTAL_HOME, type Membership, type MemberRole, type OrgType } from "@/lib/platform/domain";
 import { createClient } from "@/lib/supabase/server";
 
@@ -39,11 +39,13 @@ function build(userId: string, email: string, memberships: Membership[], active:
   };
 }
 
-async function demoSession(personaId?: string): Promise<Session> {
+async function demoSession(personaId?: string): Promise<Session | null> {
   // Demo data lives in server memory and uses the clock, not the network. Say explicitly that it
   // depends on the request, or Next.js would try to render it ahead of time from the cookie alone.
   await connection();
-  const persona = demoPersona(personaId ?? (await cookies()).get(DEMO_PERSONA_COOKIE)?.value);
+  const id = personaId ?? (await cookies()).get(DEMO_PERSONA_COOKIE)?.value;
+  if (id === DEMO_VISITOR) return null; // signed out
+  const persona = demoPersona(id);
   const memberships = demoState()
     .personas.filter((p) => p.userId === persona.userId)
     .map((p) => {

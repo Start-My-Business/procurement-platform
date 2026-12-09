@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isDemoMode } from "@/lib/env";
 import { DEMO_PERSONA_COOKIE } from "@/lib/platform/demo-store";
-import { parseStage, PORTAL_HOME, startFor } from "@/lib/platform/domain";
+import { LIVE_ROUTES, parseStage, PORTAL_HOME, ROUTE_MODULE, startFor } from "@/lib/platform/domain";
 import { holdStage } from "@/lib/platform/front-door";
 import { getPlatformRepo } from "@/lib/platform/repo";
 import { getSession } from "@/lib/session";
@@ -16,7 +16,13 @@ export async function chooseStageAction(form: FormData) {
   if (!stage) redirect("/?error=choose");
 
   let session = await getSession();
-  // Demo mode: answering the question means "show me the customer side".
+  // Already trading and signed out: the health audit needs no account (docs/DECISIONS.md, P3-2).
+  // The answer is held, and saved if they sign up later.
+  if (!session && stage === "trading" && LIVE_ROUTES.healthAudit) {
+    await holdStage(stage);
+    redirect(ROUTE_MODULE.trading.path);
+  }
+  // Demo mode: answering the question otherwise means "show me the customer side".
   if (isDemoMode && session?.orgType !== "customer") {
     (await cookies()).set(DEMO_PERSONA_COOKIE, "customer", { httpOnly: true, sameSite: "lax", path: "/" });
     session = await getSession({ demoPersonaId: "customer" });

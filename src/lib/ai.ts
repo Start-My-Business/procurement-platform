@@ -27,9 +27,9 @@ import {
 
 const client = isAiEnabled ? new Anthropic({ apiKey: env.anthropicKey }) : null;
 
-type Content = string | Anthropic.ContentBlockParam[];
+export type Content = string | Anthropic.ContentBlockParam[];
 
-async function ask<T extends z.ZodType>(schema: T, system: string, prompt: Content, maxTokens = 2000): Promise<z.infer<T>> {
+export async function ask<T extends z.ZodType>(schema: T, system: string, prompt: Content, maxTokens = 2000): Promise<z.infer<T>> {
   if (!client) throw new Error("AI not configured");
   const res = await client.messages.parse({
     model: env.anthropicModel,

@@ -6,7 +6,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { env, isDemoMode } from "@/lib/env";
 
-const PUBLIC_PREFIXES = ["/login", "/auth", "/join"];
+// The business health audit can be run without an account (docs/DECISIONS.md, P3-2).
+const PUBLIC_PREFIXES = ["/login", "/auth", "/join", "/health-audit"];
 const isPublic = (path: string) => path === "/" || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(p + "/"));
 
 export async function proxy(request: NextRequest) {

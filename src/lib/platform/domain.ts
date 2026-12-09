@@ -31,7 +31,7 @@ export const parseStage = (v: unknown): BusinessStage | null => (v === "new" || 
  * Which route modules are built. Flip each to true when its phase ships:
  * the Startup Toolkit in Phase 4, the Health Audit in Phase 3.
  */
-export const LIVE_ROUTES = { startupToolkit: false, healthAudit: false };
+export const LIVE_ROUTES = { startupToolkit: false, healthAudit: true };
 export type RouteModule = keyof typeof LIVE_ROUTES;
 
 export const ROUTE_MODULE: Record<BusinessStage, { module: RouteModule; name: string; path: string }> = {
