@@ -33,7 +33,8 @@ describe("front door", () => {
   });
 
   it("explains which route is coming, and stops once it's live", () => {
-    expect(comingSoonNote("new")).toMatch(/Startup Toolkit is coming soon/);
+    expect(comingSoonNote("new", { startupToolkit: false, healthAudit: true })).toMatch(/Startup Toolkit is coming soon/);
+    expect(comingSoonNote("new")).toBeNull(); // live since Phase 4
     expect(comingSoonNote("trading", { startupToolkit: false, healthAudit: false })).toMatch(/Business Health Audit is coming soon/);
     expect(comingSoonNote("trading")).toBeNull(); // live since Phase 3
     expect(comingSoonNote("trading", { startupToolkit: false, healthAudit: true })).toBeNull();

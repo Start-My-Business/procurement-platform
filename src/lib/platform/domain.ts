@@ -31,7 +31,7 @@ export const parseStage = (v: unknown): BusinessStage | null => (v === "new" || 
  * Which route modules are built. Flip each to true when its phase ships:
  * the Startup Toolkit in Phase 4, the Health Audit in Phase 3.
  */
-export const LIVE_ROUTES = { startupToolkit: false, healthAudit: true };
+export const LIVE_ROUTES = { startupToolkit: true, healthAudit: true };
 export type RouteModule = keyof typeof LIVE_ROUTES;
 
 export const ROUTE_MODULE: Record<BusinessStage, { module: RouteModule; name: string; path: string }> = {
@@ -122,6 +122,9 @@ const ENTITY_LABEL: Record<string, string> = {
   quotes: "Quote",
   milestones: "Milestone",
   consent_records: "Consent",
+  startup_journeys: "Startup roadmap",
+  roadmap_items: "Roadmap stage",
+  roadmap_requests: "Roadmap request link",
   email: "Email",
 };
 const ACTION_LABEL: Record<string, string> = { insert: "created", update: "changed", delete: "removed" };

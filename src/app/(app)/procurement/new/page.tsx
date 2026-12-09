@@ -4,14 +4,27 @@ import { PageHeader, Skeleton } from "@/components/ui";
 import { getAuditRepo } from "@/lib/audit/repo";
 import { getRepo } from "@/lib/procurement/repo";
 import { requireCustomer } from "@/lib/session";
+import { parseRoadmapRef } from "@/lib/toolkit/link";
 import { NewRequestWizard, type FromFinding } from "./wizard";
 
 export const metadata: Metadata = { title: "New request" };
 
 async function Wizard({ searchParams }: { searchParams: PageProps<"/procurement/new">["searchParams"] }) {
   const session = await requireCustomer();
-  const findingId = (await searchParams).finding;
+  const { finding: findingId, roadmap } = await searchParams;
   let fromFinding: FromFinding | undefined;
+  // "Get a quote" from a startup roadmap stage: start with the service filled in.
+  const ref = parseRoadmapRef(roadmap);
+  if (ref) {
+    fromFinding = {
+      findingId: null,
+      roadmap: `${ref.stageId}.${ref.serviceKey}`,
+      source: "roadmap",
+      title: `${ref.stageLabel}: ${ref.service.name}`,
+      brief: { category: ref.service.category, need: `${ref.service.name}. ${ref.service.desc}`.slice(0, 3000), budget: "", neededBy: "" },
+      packages: ref.service.quoteOnly ? [] : await (await getRepo(session)).listPackages(ref.service.category),
+    };
+  }
   // "Get quotes" from a health audit finding: start with its details filled in.
   if (typeof findingId === "string") {
     const f = await (await getAuditRepo({ kind: "business", session })).finding(findingId);

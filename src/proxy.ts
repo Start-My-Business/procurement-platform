@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { env, isDemoMode } from "@/lib/env";
 
 // The business health audit can be run without an account (docs/DECISIONS.md, P3-2).
-const PUBLIC_PREFIXES = ["/login", "/auth", "/join", "/health-audit"];
+const PUBLIC_PREFIXES = ["/login", "/auth", "/join", "/health-audit", "/toolkit"];
 const isPublic = (path: string) => path === "/" || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(p + "/"));
 
 export async function proxy(request: NextRequest) {

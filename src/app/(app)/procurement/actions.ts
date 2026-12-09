@@ -11,6 +11,7 @@ import { CATEGORIES, cleanWeights, scoreQuotes, today, type Match, type PackageO
 import { notify } from "@/lib/procurement/notify";
 import { ActionError, getRepo, getTermsFile, type ProcurementRepo } from "@/lib/procurement/repo";
 import { linkFindingQuietly } from "@/lib/audit/link";
+import { linkRoadmapQuietly } from "@/lib/toolkit/link";
 import { requireCustomer, type Session } from "@/lib/session";
 
 const id = z.string().trim().min(1).max(64);
@@ -99,6 +100,8 @@ const SendSchema = z.object({
   message: z.string().trim().max(3000),
   /** Raised from a health audit finding: link the request to it. */
   findingId: id.nullable().optional(),
+  /** Raised from a startup roadmap stage ("stage.service"): link the request to it. */
+  roadmap: z.string().max(60).nullable().optional(),
 });
 
 export async function createRequestAction(input: z.input<typeof SendSchema>): Promise<{ error?: string }> {
@@ -131,6 +134,7 @@ export async function createRequestAction(input: z.input<typeof SendSchema>): Pr
     throw e;
   }
   await linkFindingQuietly(session, p.data.findingId, requestId);
+  await linkRoadmapQuietly(session, p.data.roadmap, requestId);
   await notify.rfqSent({ id: requestId, title: scope.title, category: brief.category, quoteDeadline: p.data.quoteDeadline }, p.data.invites.map((i) => i.supplierId));
   redirect(`/procurement/requests/${requestId}?sent=${p.data.invites.length}`);
 }
@@ -138,7 +142,7 @@ export async function createRequestAction(input: z.input<typeof SendSchema>): Pr
 // ---------- Ordering a standard package, and awarding a quote ----------
 export async function orderPackageAction(_: FormState, form: FormData): Promise<FormState> {
   const { session, repo } = await customer();
-  const p = z.object({ packageId: id, acceptTerms: ticked, acceptEl: ticked, findingId: id.optional() }).safeParse(Object.fromEntries(form));
+  const p = z.object({ packageId: id, acceptTerms: ticked, acceptEl: ticked, findingId: id.optional(), roadmap: z.string().max(60).optional() }).safeParse(Object.fromEntries(form));
   if (!p.success) return { error: firstIssue(p.error) };
   let requestId: string;
   try {
@@ -148,6 +152,7 @@ export async function orderPackageAction(_: FormState, form: FormData): Promise<
     throw e;
   }
   await linkFindingQuietly(session, p.data.findingId, requestId);
+  await linkRoadmapQuietly(session, p.data.roadmap, requestId);
   const r = await repo.getRequest(requestId);
   if (r?.awardedTo) await notify.awarded({ id: r.id, title: r.title, standard: true }, r.awardedTo);
   redirect(`/procurement/requests/${requestId}?ordered=1`);

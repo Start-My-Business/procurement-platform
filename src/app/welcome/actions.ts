@@ -16,11 +16,11 @@ export async function chooseStageAction(form: FormData) {
   if (!stage) redirect("/?error=choose");
 
   let session = await getSession();
-  // Already trading and signed out: the health audit needs no account (docs/DECISIONS.md, P3-2).
-  // The answer is held, and saved if they sign up later.
-  if (!session && stage === "trading" && LIVE_ROUTES.healthAudit) {
+  // Signed out: the health audit and the startup toolkit need no account (docs/DECISIONS.md,
+  // P3-2 and P4-2). The answer is held, and saved if they sign up later.
+  if (!session && LIVE_ROUTES[ROUTE_MODULE[stage].module]) {
     await holdStage(stage);
-    redirect(ROUTE_MODULE.trading.path);
+    redirect(ROUTE_MODULE[stage].path);
   }
   // Demo mode: answering the question otherwise means "show me the customer side".
   if (isDemoMode && session?.orgType !== "customer") {

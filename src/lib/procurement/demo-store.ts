@@ -48,6 +48,7 @@ const SUPPLIERS: Supplier[] = [
   ["s6", "Brightside Studio", ["Logo design", "Social media marketing"], 4.0, 90, 4.2, 76, 10, "£", "Remote", "Brand identities and launch campaigns.", null],
   ["s7", "Rankwise SEO", ["SEO", "Content writing"], 4.2, 85, 4.0, 58, 30, "££", "Birmingham", "Technical SEO audits and local search.", null],
   ["s8", "Stackforge Dev", ["Website design & creation", "MVP development", "Software development", "Mobile app development"], 4.5, 79, 4.4, 34, 60, "£££", "London", "React, Node and Flutter MVPs for early-stage startups.", null],
+  ["s10", "Kestrel Formations", ["Company formation", "Business banking setup"], 4.5, 97, 4.6, 212, 2, "£", "Cardiff", "Company formation, registered office and bank account introductions.", "HMRC AML supervised"],
 ].map(([id, name, categories, quality, onTimePct, csat, jobs, typicalDays, priceBand, location, notes, regulatedBy]) => ({
   id, name, categories, quality, onTimePct, csat, jobs, typicalDays, priceBand, location,
   notes: `Sample supplier (placeholder). ${notes}`, regulatedBy, approved: true, tier: null, suspendedAt: null, matchable: [], kpiTime: null, kpiQuality: null, kpiCost: null,
@@ -100,6 +101,14 @@ function seed() {
       id: "t-s8-1", supplierId: "s8", kind: "terms", version: "3.1", fileName: null, hasFile: false, createdAt: iso(-30),
       body: "Sample terms (placeholder).\n1. Payment: 30% deposit, then monthly in arrears, within 30 days.\n2. Intellectual property passes to you on final payment.\n3. Liability is capped at twice the fee.\n4. 30 days' notice to cancel; the deposit is non-refundable.",
     },
+    {
+      id: "t-s10-1", supplierId: "s10", kind: "terms", version: "1.0", fileName: null, hasFile: false, createdAt: iso(-120),
+      body: "Sample terms (placeholder).\n1. Payment in full when you order.\n2. Companies House fees are included.\n3. If Companies House rejects the name, we file again with your second choice at no charge.\n4. Liability is capped at the fee for the job.",
+    },
+    {
+      id: "t-s10-el", supplierId: "s10", kind: "engagement_letter", version: "1.0", fileName: null, hasFile: false, createdAt: iso(-120),
+      body: "Sample letter of engagement (placeholder).\nWe will act as your company formation agent and file your incorporation with Companies House. We are supervised for anti-money laundering, so we will check the identity of each director and shareholder before filing.",
+    },
   ];
   const packages: SupplierPackage[] = [
     {
@@ -117,6 +126,25 @@ function seed() {
       id: "p-books", supplierId: "s1", category: "Bookkeeping & accounting", name: "Monthly bookkeeping", summary: "Sample package (placeholder). Up to 50 transactions a month in Xero.",
       deliverables: ["Bank feeds and chart of accounts set up", "Monthly reconciliation", "Monthly management summary"], acceptance: ["Books reconciled by the 10th of each month"],
       turnaroundDays: 30, supplierPrice: 180, priceConfirmed: false, active: true,
+    },
+    // Phase 4: the startup toolkit's Formation stage. Placeholders (docs/DECISIONS.md P4-3).
+    {
+      id: "p-form-basic", supplierId: "s10", category: "Company formation", name: "Company formation: essentials", summary: "Sample package (placeholder). Register a UK private limited company.",
+      deliverables: ["Company name check", "Companies House filing", "Certificate of incorporation", "Standard articles of association", "Share certificates"],
+      acceptance: ["Company shows on the Companies House register", "Certificate and share certificates sent to you"],
+      turnaroundDays: 2, supplierPrice: 90, priceConfirmed: false, active: true,
+    },
+    {
+      id: "p-form-full", supplierId: "s10", category: "Company formation", name: "Company formation: all-inclusive", summary: "Sample package (placeholder). Formation plus a registered office for 12 months.",
+      deliverables: ["Everything in essentials", "Registered office address for 12 months", "Director service address", "First board minutes", "Business bank account introduction"],
+      acceptance: ["Company shows on the Companies House register with the registered office address", "Certificate and share certificates sent to you"],
+      turnaroundDays: 3, supplierPrice: 250, priceConfirmed: false, active: true,
+    },
+    {
+      id: "p-bank", supplierId: "s10", category: "Business banking setup", name: "Business bank account setup", summary: "Sample package (placeholder). Help choosing and opening a business account.",
+      deliverables: ["Comparison of three suitable accounts", "Application checked before it’s sent", "Follow-up with the bank until the account is open"],
+      acceptance: ["Account open and details sent to you"],
+      turnaroundDays: 10, supplierPrice: 120, priceConfirmed: false, active: true,
     },
   ];
 
@@ -729,3 +757,5 @@ export function demoProcurement(session: Session) {
 export const demoRequestOrg = (requestId: string) => store().requests.find((r) => r.id === requestId)?.orgId;
 /** For the health audit: a finding is done once the job raised for it is signed off. */
 export const demoRequestStatus = (requestId: string) => store().requests.find((r) => r.id === requestId)?.status ?? null;
+/** For the startup toolkit: a request's title, to show on the stage it was raised from. */
+export const demoRequestTitle = (requestId: string) => store().requests.find((r) => r.id === requestId)?.title ?? null;

@@ -15,7 +15,8 @@ insert into public.suppliers (name, categories, quality, on_time_pct, csat, jobs
   ('Pixel & Post', '{"Website design & creation","Logo design","Content writing"}', 4.3, 82, 4.4, 143, 21, '££', 'Brighton', 'Sample supplier (placeholder). WordPress and Webflow sites for service businesses.', null, false),
   ('Brightside Studio', '{"Logo design","Social media marketing"}', 4.0, 90, 4.2, 76, 10, '£', 'Remote', 'Sample supplier (placeholder). Brand identities and launch campaigns.', null, false),
   ('Rankwise SEO', '{"SEO","Content writing"}', 4.2, 85, 4.0, 58, 30, '££', 'Birmingham', 'Sample supplier (placeholder). Technical SEO audits and local search.', null, false),
-  ('Stackforge Dev', '{"MVP development","Software development","Mobile app development"}', 4.5, 79, 4.4, 34, 60, '£££', 'London', 'Sample supplier (placeholder). React, Node and Flutter MVPs for early-stage startups.', null, false);
+  ('Stackforge Dev', '{"MVP development","Software development","Mobile app development"}', 4.5, 79, 4.4, 34, 60, '£££', 'London', 'Sample supplier (placeholder). React, Node and Flutter MVPs for early-stage startups.', null, false),
+  ('Kestrel Formations', '{"Company formation","Business banking setup"}', 4.5, 97, 4.6, 212, 2, '£', 'Cardiff', 'Sample supplier (placeholder). Company formation, registered office and bank account introductions.', 'HMRC AML supervised', false);
 
 -- Sample standard packages (Phase 1). PLACEHOLDERS: SMB hasn't set real packages or prices yet
 -- (docs/DECISIONS.md B2). Prices are supplier prices; customers see them with markup added and a
@@ -30,7 +31,17 @@ select s.id, p.category, p.name, p.summary, p.deliverables, p.acceptance, p.days
      '{"All pages pass Google''s mobile-friendly test","Contact form delivers to your inbox"}'::text[], 21, 2200),
     ('Ledgerline Accountants', 'Bookkeeping & accounting', 'Monthly bookkeeping', 'Sample package (placeholder). Up to 50 transactions a month in Xero.',
      '{"Bank feeds and chart of accounts set up","Monthly reconciliation","Monthly management summary"}'::text[],
-     '{"Books reconciled by the 10th of each month"}'::text[], 30, 180)
+     '{"Books reconciled by the 10th of each month"}'::text[], 30, 180),
+    -- Phase 4: the startup toolkit's Formation stage (docs/DECISIONS.md P4-3).
+    ('Kestrel Formations', 'Company formation', 'Company formation: essentials', 'Sample package (placeholder). Register a UK private limited company.',
+     '{"Company name check","Companies House filing","Certificate of incorporation","Standard articles of association","Share certificates"}'::text[],
+     '{"Company shows on the Companies House register","Certificate and share certificates sent to you"}'::text[], 2, 90),
+    ('Kestrel Formations', 'Company formation', 'Company formation: all-inclusive', 'Sample package (placeholder). Formation plus a registered office for 12 months.',
+     '{"Everything in essentials","Registered office address for 12 months","Director service address","First board minutes","Business bank account introduction"}'::text[],
+     '{"Company shows on the Companies House register with the registered office address","Certificate and share certificates sent to you"}'::text[], 3, 250),
+    ('Kestrel Formations', 'Business banking setup', 'Business bank account setup', 'Sample package (placeholder). Help choosing and opening a business account.',
+     '{"Comparison of three suitable accounts","Application checked before it’s sent","Follow-up with the bank until the account is open"}'::text[],
+     '{"Account open and details sent to you"}'::text[], 10, 120)
   ) as p(supplier, category, name, summary, deliverables, acceptance, days, price)
   join public.suppliers s on s.name = p.supplier;
 

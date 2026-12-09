@@ -31,8 +31,9 @@ npm run dev
 
 Open http://localhost:3000. With no settings, the app runs in **demo mode**: there's no
 login, and sample data is kept in memory (it resets when you restart). A **"Viewing as"** bar at
-the top switches between a customer, a second customer, a supplier and SMB staff, so you can try
-every portal. This is the quickest way to see the screens and work on the UI.
+the top switches between two customers, two suppliers (a web studio and a company formation
+agent), SMB staff and a signed-out visitor, so you can try every portal. This is the quickest
+way to see the screens and work on the UI.
 
 In VS Code, install the recommended extensions when prompted. Then press **F5** to run the
 app with breakpoints in both server and browser code.
@@ -78,6 +79,9 @@ src/
                               findings, SEO, 90-day plan, deepen), a page per finding ("Let SMB
                               handle this"), results/[id]/fixes (SEO fixes: approve, apply,
                               undo), deepen/ (accounts, contracts, connections, website)
+    toolkit/                  Startup toolkit, open without an account: onboarding, the 13-stage
+                              roadmap (decisions, checklist, services to order or quote, advice),
+                              obligations/ (recurring obligations for the founder's answers)
     welcome/                  The same question for signed-in customers who haven't answered
     join/supplier/            Supplier sign-up (pending until staff approve); ?email= from an
                               invitation fills in the address
@@ -138,6 +142,11 @@ src/
     audit/run.ts, ai.ts       Runs an audit; Claude summary and document reading, with fallbacks
     audit/repo.ts             Data access for audits: Supabase (business or visitor) and demo
     audit/visitor.ts          The signed-out visitor's audit key (cookie) and claim on sign-up
+    toolkit/domain.ts         Startup toolkit rules: stages, structure decision, status, ticks
+                              from signed-off jobs, obligations; unit tested
+    toolkit/repo.ts           A business's roadmap: Supabase and demo
+    toolkit/visitor.ts        A visitor's roadmap (cookie) and saving it on sign-up
+    toolkit/ai.ts, link.ts    Claude's advice per stage (checklist fallback); linking requests
     platform/domain.ts        Organisation types, the front-door answer, where each person lands
     platform/repo.ts          Customer profile, supplier entry, events, consents, staff lists
     email/                    Sending email: Resend, or a log-only outbox without a key
@@ -153,6 +162,8 @@ supabase/
                               on sign-up, who sees what, findings closed on sign-off, limits
   tests/website-fixes.test.ts The WordPress connection and SEO fixes: who connects, who reads
                               the password, the fix share, undo, withdrawal
+  tests/startup-toolkit.test.ts The startup roadmap: who starts, reads and changes it, and
+                              linking only the business's own requests
   seed.sql                    Sample (placeholder) suppliers
   dev-roles.sql               Make your own sign-ins staff, supplier and customer
 ```

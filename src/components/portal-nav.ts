@@ -23,7 +23,14 @@ export const CUSTOMER_NAV: NavItem[] = [
     ],
   },
   { label: "AI concierge" },
-  { label: "Startup toolkit" },
+  {
+    label: "Startup toolkit",
+    href: "/toolkit",
+    children: [
+      { label: "My journey", href: "/toolkit" },
+      { label: "Recurring obligations", href: "/toolkit/obligations" },
+    ],
+  },
 ];
 
 // Tab names follow the supplier portal in docs/reference/procurement.html.

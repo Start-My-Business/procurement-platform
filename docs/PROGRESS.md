@@ -4,8 +4,8 @@ Where the build is up to. Each phase ends with: `npm run check` and `npm run bui
 rules have unit tests, new tables have RLS tests, the flow has been clicked through, and this
 file is updated. Then the phase stops for review. Open questions are in `docs/DECISIONS.md`.
 
-**Current status:** Phase 2 built and verified in demo mode; stopped for review (not committed).
-Phases 0 to 2 are **not verified with real sign-in** (waiting for the Supabase project). (8 Dec 2026)
+**Current status:** Phase 4 built, verified in demo mode and committed; stopped for review.
+Phases 0 to 3 are approved and committed. Phases 0 to 4 are **not verified with real sign-in** (waiting for the Supabase project). (9 Dec 2026)
 
 ## Before Phase 0 (already in the repo)
 - [x] Next.js 16 app with Supabase sign-in by emailed link, and demo mode
@@ -15,7 +15,7 @@ Phases 0 to 2 are **not verified with real sign-in** (waiting for the Supabase p
 - [x] Code pushed to GitHub (`Start-My-Business/procurement-platform`)
 
 ## Phase 0: Front door and foundations
-Status: **built, waiting for review. Not verified with real sign-in.**
+Status: **approved and committed (`56c9f73`). Not verified with real sign-in.**
 
 - [x] First screen asks "Is your business new, or already trading?"; the answer is saved on the
       customer profile (`customer_profiles.business_stage`)
@@ -70,7 +70,7 @@ supplier and staff each land in their own portal and see only their own data.
   `<Suspense>`.
 
 ## Phase 1: Procurement, complete
-Status: **built, waiting for review. Not verified with real sign-in.** Decisions P1-1 to P1-16
+Status: **approved and committed (`700577b`). Not verified with real sign-in.** Decisions P1-1 to P1-16
 and conflicts C11 to C13 are in `docs/DECISIONS.md`.
 
 - [x] Path A (pre-scoped package): order at the pre-agreed price, supplier assigned straight away
@@ -137,7 +137,7 @@ walked through end to end, with the customer and the supplier each logged in sep
 - The Cost KPI shows "Not measured yet" until invoicing exists (B3).
 
 ## Phase 2: Supplier portal and compliance
-Status: **built, waiting for review. Not verified with real sign-in. Not committed.** Decisions
+Status: **approved and committed (`e1ef377`). Not verified with real sign-in.** Decisions
 P2-1 to P2-14 and conflicts C7, C14 to C18 are in `docs/DECISIONS.md`. Migration:
 `supabase/migrations/20261210000000_supplier_compliance.sql` (not yet applied anywhere).
 
@@ -227,7 +227,7 @@ supplier from sign-up to matching pool.
   in P2-1.
 
 ## Phase 3: Existing-business route
-Status: **built, waiting for review. Not verified with real sign-in. Not committed.** Decisions
+Status: **approved and committed (`59c5e61`). Not verified with real sign-in.** Decisions
 P3-1 to P3-24 and conflicts C19 to C21 are in `docs/DECISIONS.md`. Migrations:
 `supabase/migrations/20261211000000_health_audit.sql` and `20261212000000_website_fixes.sql`
 (not yet applied anywhere).
@@ -368,16 +368,73 @@ blocks the audit but still allows procurement.
 - Not yet checked: approving on a real WordPress site, which needs SMB served over HTTPS.
 
 ## Phase 4: Startup route
-Status: not started
+Status: **built and committed, waiting for review. Not verified with real sign-in.** Decisions
+P4-1 to P4-10 and conflicts C22 and C23 are in `docs/DECISIONS.md`. Migration:
+`supabase/migrations/20261213000000_startup_toolkit.sql` (not yet applied anywhere).
 
-- [ ] Onboarding profile (idea, sector, stage, employees, VAT)
-- [ ] 13-stage toolkit in five phases (Foundation, Formation, Establish, Growth, Maturity)
-- [ ] Structure decision (sole trader skips Formation)
-- [ ] Status pills and impact tags; Claude advice per stage; AI call agent call-to-action
-- [ ] "Order" or "Get a quote" into procurement
+- [x] Startup toolkit (`/toolkit`), open **without an account** (product owner's decision, P4-2);
+      "I'm starting a business" on the front door goes straight there. A visitor's roadmap is kept
+      on their browser and saved to the business when they sign up
+- [x] Onboarding profile with the prototype's questions: idea, sector, where you are now,
+      employees, VAT
+- [x] 13 stages in five phases (Foundation, Formation, Establish, Growth, Maturity) with the
+      prototype's checklists, a timeline, "Stage N of M", Previous / Next, "Mark stage complete"
+      and "Reset journey"
+- [x] Structure decision (Sole Trader, Limited Company, LLP, Partnership, with "good for" and
+      "watch out"): **sole traders skip the whole Formation phase** (C22); only limited companies
+      and LLPs choose where to register; "You chose: X · Change"
+- [x] Status pills per stage (Not started, In progress, Done), "Exit-ready" for the journey, and
+      impact tags (placeholder mapping, P4-4)
+- [x] "Get AI advice for this stage": Claude's 4 next steps, or the open checklist without Claude
+      (P4-6); "Talk to an SMB Advisor" / "Ask an advisor" link (placeholder, P4-5)
+- [x] Services on each stage: signed-in customers **Order** a standard package or **Get a quote**
+      (the wizard filled in from the stage); the request is linked to the stage, shown with its
+      status, and **signing the job off ticks the checks it covers** ("Done through SMB", P4-7)
+- [x] Recurring obligations page, filtered by structure, staff and VAT (P4-9)
+- [x] Placeholder formation supplier (Kestrel Formations) with sample packages in the seed and
+      demo data, and a demo persona for it (P4-3)
+- [x] "Startup toolkit" in the customer menu (My journey, Recurring obligations); roadmap changes
+      in the event log
+- [ ] **Verified with real sign-in** on a Supabase project
 
 **Done when:** a founder can go from "new business" to ordering company formation, and the
 roadmap reflects it.
+
+### Verification (9 Dec 2026)
+- `npm run check`: type-check, lint and 346 tests pass, including 22 new unit tests (stages,
+  visibility for each structure, start points, navigation, ticks from signed-off jobs, status,
+  Exit-ready, obligations, the advice fallback, and that every service is a real procurement
+  category) and 12 new database tests.
+- `npm run build`: passes.
+- Database tests (PGlite, all migrations + seed): a customer starts and changes only their own
+  roadmap; another business, a supplier, staff or a visitor can't start, change or delete it;
+  staff can read it, other businesses and suppliers see nothing; only valid answers, and a
+  jurisdiction only for a limited company or LLP; checks stay in range; **a request can be linked
+  only by the business that raised it**, links can't be rewritten; changes are in the event log;
+  resetting clears ticks but keeps request links.
+- Browser walk-through against the production build in demo mode (20 steps, all pass, no console
+  or server errors): **"I'm starting a business" opens the toolkit with no login**; onboarding
+  refuses an empty idea with the prototype's message and builds a 12-stage roadmap; ticks are
+  kept; advice is shown (checklist fallback, Claude not connected); **choosing Sole Trader removes
+  Where to Register, Formation & Banking and HMRC & Tax**, and obligations show only bookkeeping
+  and self-assessment; changing to Limited Company brings them back, UK is chosen, and
+  Corporation Tax and the confirmation statement appear; a visitor sees the services but must
+  sign up to order; **signing up keeps the roadmap** and opens it in the customer portal; **the
+  founder orders "Company formation: essentials" from the Formation stage** (terms and letter of
+  engagement), and the stage shows the request as Underway and In progress; **Kestrel Formations
+  delivers, the founder signs off, and three formation checks are ticked "Done through SMB"**;
+  ticking the other two marks the stage Done in the timeline; "Get a quote" for the bank account
+  opens the wizard filled in from the roadmap with its standard package; marking a stage complete
+  moves on; suppliers and staff are told the toolkit is for businesses; staff see the roadmap
+  changes in the event log; "Reset journey" starts again.
+- The Phase 1, 2 and 3 walk-throughs and the SEO walk-through still pass.
+
+### Known behaviour
+- A visitor's roadmap lives in one browser; clearing cookies or switching device loses it until
+  they sign up.
+- Signing in through an emailed link that goes straight to another page saves the roadmap the
+  next time the toolkit is opened.
+- Advice falls back to the checklist after 20 requests an hour from one business or address.
 
 ## Phase 5: Customer dashboard
 Status: not started

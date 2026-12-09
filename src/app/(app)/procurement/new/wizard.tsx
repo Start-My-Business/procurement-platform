@@ -29,13 +29,16 @@ const LIST_FIELDS = [
 type ListKey = (typeof LIST_FIELDS)[number][0];
 
 /** Started from a health audit finding: the brief is filled in and the request is linked to it. */
-export type FromFinding = { findingId: string; title: string; brief: Brief; packages: PackageOffer[] | null };
+/** Started from a health audit finding or a startup roadmap stage: details filled in, and the request linked back. */
+export type FromFinding = { findingId: string | null; roadmap?: string | null; source?: "audit" | "roadmap"; title: string; brief: Brief; packages: PackageOffer[] | null };
 
 export function NewRequestWizard({ fromFinding }: { fromFinding?: FromFinding } = {}) {
   const [step, setStep] = useState(1);
   const [brief, setBrief] = useState<Brief>(fromFinding?.brief ?? { category: "", need: "", budget: "", neededBy: "" });
   const [packages, setPackages] = useState<PackageOffer[] | null>(fromFinding?.packages ?? null);
   const findingId = fromFinding?.findingId ?? null;
+  const roadmap = fromFinding?.roadmap ?? null;
+  const back = findingId ? `?finding=${encodeURIComponent(findingId)}` : roadmap ? `?roadmap=${encodeURIComponent(roadmap)}` : "";
   const [base, setBase] = useState<PackageOffer | null>(null);
   const [scope, setScope] = useState<DraftScope | null>(null);
   // The list fields are edited as text (one item per line) and turned into lists when used.
@@ -117,7 +120,7 @@ export function NewRequestWizard({ fromFinding }: { fromFinding?: FromFinding } 
       if (!scope) return;
       setError(null);
       const invites = matches.filter((m) => picks[m.supplierId]).map((m) => ({ supplierId: m.supplierId, fit: m.fit, reason: m.reason }));
-      const res = await createRequestAction({ brief, scope, packageId: base?.id ?? null, invites, quoteDeadline: deadline, message, findingId });
+      const res = await createRequestAction({ brief, scope, packageId: base?.id ?? null, invites, quoteDeadline: deadline, message, findingId, roadmap });
       if (res?.error) setError(res.error);
     });
 
@@ -139,7 +142,7 @@ export function NewRequestWizard({ fromFinding }: { fromFinding?: FromFinding } 
 
       {fromFinding && (
         <Notice tone="brand">
-          From your health audit: <b>{fromFinding.title}</b>. We’ve filled in the details; check them before you continue.
+          {fromFinding.source === "roadmap" ? "From your startup roadmap" : "From your health audit"}: <b>{fromFinding.title}</b>. We’ve filled in the details; check them before you continue.
         </Notice>
       )}
       {note && <Notice>{note}</Notice>}
@@ -208,7 +211,7 @@ export function NewRequestWizard({ fromFinding }: { fromFinding?: FromFinding } 
                         {p.acceptance.length > 0 && <p className="mt-2 text-[13px] text-muted">Done when: {p.acceptance.join("; ")}</p>}
                       </details>
                       <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                        <ButtonLink href={`/procurement/new/order/${p.id}${findingId ? `?finding=${encodeURIComponent(findingId)}` : ""}`}>Order for {gbp(p.price)}</ButtonLink>
+                        <ButtonLink href={`/procurement/new/order/${p.id}${back}`}>Order for {gbp(p.price)}</ButtonLink>
                         <Button variant="secondary" onClick={() => customise(p)}>Customise scope</Button>
                         <span className="text-[13px] text-muted">Delivered by {p.supplierName}</span>
                       </div>

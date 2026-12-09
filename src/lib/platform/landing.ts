@@ -1,6 +1,7 @@
 import "server-only";
 import { claimVisitorAudit } from "@/lib/audit/claim";
 import type { Session } from "@/lib/session";
+import { claimVisitorJourney } from "@/lib/toolkit/visitor";
 import { homeFor, startFor } from "./domain";
 import { takeHeldStage } from "./front-door";
 import { getPlatformRepo } from "./repo";
@@ -25,6 +26,12 @@ export async function landingFor(session: Session): Promise<string> {
       const held = await takeHeldStage();
       if (!profile?.stage) await repo.setBusinessStage(held ?? "trading");
       return "/health-audit/results";
+    }
+    // So does a startup roadmap built before signing up (P4-2).
+    if (await claimVisitorJourney(session)) {
+      const held = await takeHeldStage();
+      if (!profile?.stage) await repo.setBusinessStage(held ?? "new");
+      return "/toolkit";
     }
     if (!profile?.stage) {
       const held = await takeHeldStage();

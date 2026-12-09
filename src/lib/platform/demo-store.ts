@@ -20,12 +20,14 @@ function seed() {
     { id: "demo-org", name: "Demo Coffee Co.", type: "customer", stage: null, createdAt: daysAgo(30) },
     { id: "demo-org-2", name: "Northside Florist", type: "customer", stage: "new", createdAt: daysAgo(12) },
     { id: "demo-sup", name: "Pixel & Post", type: "supplier", stage: null, supplierId: "s5", createdAt: daysAgo(90) },
+    { id: "demo-sup-2", name: "Kestrel Formations", type: "supplier", stage: null, supplierId: "s10", createdAt: daysAgo(120) },
     { id: "demo-smb", name: "Start My Business", type: "smb", stage: null, createdAt: daysAgo(365) },
   ];
   const personas: DemoPersona[] = [
     { id: "customer", label: "Customer: Demo Coffee Co.", userId: "demo-user", email: "demo@startmybusiness.com", orgId: "demo-org", role: "owner" },
     { id: "customer-2", label: "Second customer: Northside Florist", userId: "demo-user-2", email: "florist@example.com", orgId: "demo-org-2", role: "owner" },
     { id: "supplier", label: "Supplier: Pixel & Post", userId: "demo-supplier", email: "hello@pixelandpost.example", orgId: "demo-sup", role: "owner" },
+    { id: "supplier-2", label: "Supplier: Kestrel Formations", userId: "demo-supplier-2", email: "hello@kestrelformations.example", orgId: "demo-sup-2", role: "owner" },
     { id: "staff", label: "SMB staff", userId: "demo-staff", email: "staff@startmybusiness.com", orgId: "demo-smb", role: "member" },
   ];
   return { orgs, personas };
