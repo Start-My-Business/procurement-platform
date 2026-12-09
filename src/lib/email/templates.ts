@@ -127,3 +127,106 @@ export function jobSignedOff(p: { to: string; title: string; link: string }): Em
     text: lines(`The customer has signed off "${p.title}". Thank you.`, "Their ratings feed your scores on the platform.", "", `See the job: ${p.link}`),
   };
 }
+
+// ---------- Supplier compliance (Phase 2) ----------
+export function supplierInvite(p: { to: string; businessName: string; link: string }): Email {
+  return {
+    tag: "supplier-invite",
+    to: p.to,
+    subject: "Join the Start My Business supplier panel",
+    text: lines(
+      `SMB has added ${p.businessName} to its supplier panel.`,
+      "To start receiving requests for quotes, sign up with this email address, upload your insurance and registration documents, and accept the Supplier Code of Conduct.",
+      "",
+      `Sign up: ${p.link}`,
+      "",
+      "Questions? Reply to this email or write to compliance@startmybusiness.com."
+    ),
+  };
+}
+
+export function documentRejected(p: { to: string; document: string; reason: string; link: string }): Email {
+  return {
+    tag: "document-rejected",
+    to: p.to,
+    subject: `Please upload your ${p.document} again`,
+    text: lines(`We couldn't accept your ${p.document}.`, `Reason: ${p.reason}`, "", `Upload it again: ${p.link}`),
+  };
+}
+
+export function supplierApproved(p: { to: string; businessName: string; link: string }): Email {
+  return {
+    tag: "supplier-approved",
+    to: p.to,
+    subject: "You're on the Start My Business supplier panel",
+    text: lines(
+      `${p.businessName} is approved. You can now receive requests for quotes from our customers.`,
+      "Keep your documents in date: we'll remind you before anything expires.",
+      "",
+      `Open your portal: ${p.link}`
+    ),
+  };
+}
+
+export function expiryReminder(p: { to: string; document: string; expiresOn: string; days: number; link: string }): Email {
+  return {
+    tag: "expiry-reminder",
+    to: p.to,
+    subject: `Your ${p.document} expires on ${p.expiresOn}`,
+    text: lines(
+      `Your ${p.document} expires on ${p.expiresOn}, in ${p.days} ${p.days === 1 ? "day" : "days"}.`,
+      "Please upload the renewed certificate at least 14 days before it expires (Supplier Code of Conduct, 7.2).",
+      "If it expires, you won't receive new requests for quotes for the services that need it until the renewal is verified.",
+      "",
+      `Upload it: ${p.link}`
+    ),
+  };
+}
+
+export function documentExpired(p: { to: string; document: string; expiresOn: string; services: string[]; link: string }): Email {
+  return {
+    tag: "document-expired",
+    to: p.to,
+    subject: `Your ${p.document} has expired: new jobs paused`,
+    text: lines(
+      `Your ${p.document} expired on ${p.expiresOn}.`,
+      p.services.length ? `Until a renewal is uploaded and verified, you won't receive new requests for quotes for: ${p.services.join(", ")}.` : null,
+      "Work you're already doing carries on as agreed.",
+      "",
+      `Upload the renewal: ${p.link}`
+    ),
+  };
+}
+
+export function staffDocumentExpired(p: { to: string; supplierName: string; document: string; expiresOn: string; link: string }): Email {
+  return {
+    tag: "staff-document-expired",
+    to: p.to,
+    subject: `Expired: ${p.supplierName}'s ${p.document}`,
+    text: lines(`${p.supplierName}'s ${p.document} expired on ${p.expiresOn}. They're out of the matching pool for the services that need it.`, "", `Review: ${p.link}`),
+  };
+}
+
+export function supplierSuspended(p: { to: string; reason: string; link: string }): Email {
+  return {
+    tag: "supplier-suspended",
+    to: p.to,
+    subject: "You've been suspended from new jobs",
+    text: lines(
+      "SMB has suspended you from receiving new requests for quotes (Supplier Code of Conduct, section 14).",
+      `Reason: ${p.reason}`,
+      "Work you're already doing carries on. You have 10 business days to respond: reply to this email or write to compliance@startmybusiness.com.",
+      "",
+      `Your portal: ${p.link}`
+    ),
+  };
+}
+
+export function supplierReinstated(p: { to: string; link: string }): Email {
+  return {
+    tag: "supplier-reinstated",
+    to: p.to,
+    subject: "You can receive new jobs again",
+    text: lines("SMB has lifted your suspension. You can receive requests for quotes again.", "", `Your portal: ${p.link}`),
+  };
+}

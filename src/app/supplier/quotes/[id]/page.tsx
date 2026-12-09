@@ -54,7 +54,13 @@ async function Rfq({ params }: { params: Promise<{ id: string }> }) {
           )}
           {w.base && <DiffBlock base={w.base} scope={w.scope} audience="supplier" />}
 
-          {open && !declined && (
+          {open && !declined && !me.matchable.includes(w.category) && (
+            <Notice tone="bad">
+              You can’t quote for {categoryLabel(w.category)} right now because a compliance requirement isn’t met.{" "}
+              <Link href="/supplier/compliance" className="underline">See what’s needed</Link>.
+            </Notice>
+          )}
+          {open && !declined && me.matchable.includes(w.category) && (
             <Card>
               <CardHeader
                 title={q ? "Update your quote" : "Submit a fixed-price quote"}

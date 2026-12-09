@@ -22,7 +22,8 @@ const SUPPLIER_PRICE_TABLES = ["quote_pricing", "job_pricing", "change_request_p
 
 beforeAll(async () => {
   let signUp: Db["signUp"];
-  ({ as, admin, signUp } = await createDb());
+  let approveSupplier: Db["approveSupplier"];
+  ({ as, admin, signUp, approveSupplier } = await createDb());
   org.cust = await signUp(CUST, "cust@example.test", { business_name: "Alpha Cafe", business_stage: "trading" });
   org.other = await signUp(OTHER, "other@example.test", { business_name: "Beta Florist" });
   org.sup1 = await signUp(SUP1, "s1@example.test", { account_type: "supplier", business_name: "Gamma Design", categories: ["Logo design", "Legal assistance & contracts"] });
@@ -30,8 +31,9 @@ beforeAll(async () => {
   org.pending = await signUp(PENDING, "s3@example.test", { account_type: "supplier", business_name: "Pending Ltd", categories: ["Logo design"] });
   await signUp(STAFF, "staff@example.test", {});
   await admin("insert into memberships (org_id, user_id, role) select id, $1, 'member' from organizations where type = 'smb'", [STAFF]);
-  await admin("update suppliers set approved = true where org_id in ($1, $2)", [org.sup1, org.sup2]);
   for (const k of ["sup1", "sup2", "pending"]) sup[k] = (await one(admin<{ id: string }>("select id from suppliers where org_id = $1", [org[k]]))).id;
+  await approveSupplier(sup.sup1);
+  await approveSupplier(sup.sup2);
 }, 60_000);
 
 describe("markup", () => {

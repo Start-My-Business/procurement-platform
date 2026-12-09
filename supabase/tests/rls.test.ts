@@ -204,8 +204,9 @@ describe("SMB staff", () => {
     expect((await as(STAFF, "select name from suppliers")).map((r) => r.name)).toContain("Gamma Design");
   });
 
-  it("can approve a supplier; the supplier sees the change in their log", async () => {
-    expect(await as(STAFF, "update suppliers set approved = true where org_id = $1 returning id", [org.sup])).toHaveLength(1);
+  it("can approve a supplier once its documents are in; the supplier sees the change in their log", async () => {
+    await admin("select public.dev_sample_compliance(id) from suppliers where org_id = $1", [org.sup]);
+    expect(await as(STAFF, "update suppliers set tier = 'standard', approved = true where org_id = $1 returning id", [org.sup])).toHaveLength(1);
     const [e] = await as<{ actor_id: string; before: Row; after: Row }>(
       SUP,
       "select actor_id, before, after from event_log where entity_type = 'suppliers' and action = 'update' order by id desc limit 1"

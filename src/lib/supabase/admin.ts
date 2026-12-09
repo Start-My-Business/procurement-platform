@@ -2,9 +2,10 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { env } from "@/lib/env";
 
-// A client that bypasses row-level security. Used ONLY to find the email addresses of the
-// people on the other side of a request, so they can be notified. Never return its results to
-// the browser, and never use it for anything else.
+// A client that bypasses row-level security. Used ONLY for two things:
+//   - finding the email addresses of the people on the other side of a request, to notify them;
+//   - the daily compliance reminder run (/api/cron/compliance), which has no signed-in user.
+// Never return its results to the browser, and never use it for anything else.
 const admin = env.supabaseUrl && env.supabaseSecretKey
   ? createClient(env.supabaseUrl, env.supabaseSecretKey, { auth: { persistSession: false, autoRefreshToken: false } })
   : null;
@@ -33,3 +34,6 @@ export async function supplierEmails(supplierId: string): Promise<string[]> {
 }
 
 export const canLookUpRecipients = Boolean(admin);
+
+/** For the scheduled compliance run only (src/lib/compliance/repo.ts adminReminderSource). */
+export const adminClientForReminders = () => admin;

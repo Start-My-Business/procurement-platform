@@ -1,4 +1,5 @@
 import "server-only";
+import type { MonitorJob } from "@/lib/compliance/domain";
 import { isDemoMode } from "@/lib/env";
 import type { Session } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -125,7 +126,11 @@ export interface StaffProcurementRepo {
   setPackageConfirmed(id: string, confirmed: boolean): Promise<void>;
   listAllRequests(): Promise<StaffRequest[]>;
   listAllSuppliers(): Promise<SupplierEntry[]>;
+  /** Every request with what customer monitoring needs (spend, ratings, rework, changes). */
+  listMonitorJobs(): Promise<CustomerJob[]>;
 }
+
+export type CustomerJob = MonitorJob & { orgId: string };
 
 export type TermsFile = { name: string; bytes: ArrayBuffer };
 
@@ -176,11 +181,19 @@ export const toSupplier = (r: Row): Supplier => ({
   notes: (r.notes as string) ?? null,
   regulatedBy: (r.regulated_by as string) ?? null,
   approved: Boolean(r.approved),
+  tier: (r.tier as Supplier["tier"]) ?? null,
+  suspendedAt: (r.suspended_at as string) ?? null,
+  matchable: [],
   kpiTime: num(r.kpi_time),
   kpiQuality: num(r.kpi_quality),
   kpiCost: num(r.kpi_cost),
 });
 const toEntry = (r: Row): SupplierEntry => ({ ...toSupplier(r), orgId: (r.org_id as string) ?? null });
+/** Adds the services each supplier can take new work for today (public.matchable_suppliers()). */
+function withMatchable<T extends Supplier>(list: T[], rows: Row[] | null): T[] {
+  const m = new Map((rows ?? []).map((r) => [r.supplier_id as string, (r.categories as string[]) ?? []]));
+  return list.map((s) => ({ ...s, matchable: m.get(s.id) ?? [] }));
+}
 
 const toTerms = (r: Row): Terms => ({
   id: r.id as string,
@@ -348,7 +361,8 @@ async function supabaseCustomer(session: Session): Promise<ProcurementRepo> {
   const rpc = async (fn: string, args: Row) => check(await db.rpc(fn, args));
   return {
     async listSuppliers() {
-      return (check(await db.from("suppliers").select("*").eq("approved", true).order("name")) ?? []).map(toSupplier);
+      const [rows, matchable] = await Promise.all([db.from("suppliers").select("*").eq("approved", true).order("name"), db.rpc("matchable_suppliers")]);
+      return withMatchable((check(rows) ?? []).map(toSupplier), check(matchable) as Row[] | null);
     },
     async listRequests() {
       return (check(await db.from("procurement_requests").select(REQUEST_SELECT).order("created_at", { ascending: false })) ?? []).map((r) =>
@@ -404,8 +418,9 @@ async function supabaseSupplier(session: Session): Promise<SupplierRepo> {
   const db = await createClient();
   const rpc = async (fn: string, args: Row) => check(await db.rpc(fn, args));
   const me = async () => {
-    const r = check(await db.from("suppliers").select("*").eq("org_id", session.orgId).maybeSingle());
-    return r ? toEntry(r) : null;
+    const [row, matchable] = await Promise.all([db.from("suppliers").select("*").eq("org_id", session.orgId).maybeSingle(), db.rpc("my_matchable_categories")]);
+    const r = check(row);
+    return r ? { ...toEntry(r), matchable: (check(matchable) as string[] | null) ?? [] } : null;
   };
   const myId = async () => {
     const m = await me();
@@ -518,7 +533,27 @@ async function supabaseStaff(): Promise<StaffProcurementRepo> {
       }));
     },
     async listAllSuppliers() {
-      return (check(await db.from("suppliers").select("*").order("name")) ?? []).map(toEntry);
+      const [rows, matchable] = await Promise.all([db.from("suppliers").select("*").order("name"), db.rpc("matchable_suppliers")]);
+      return withMatchable((check(rows) ?? []).map(toEntry), check(matchable) as Row[] | null);
+    },
+    async listMonitorJobs() {
+      const rows = check(
+        await db
+          .from("procurement_requests")
+          .select("org_id, category, status, awarded_to, awarded_price, rating, created_at, awarded_at, completed_at, job_pricing(supplier_price), return_events(category), change_requests(id)")
+      );
+      return (rows ?? []).map((r: Row) => ({
+        orgId: r.org_id as string,
+        category: r.category as string,
+        status: r.status as MonitorJob["status"],
+        customerPrice: num(r.awarded_price),
+        supplierPrice: num(one(r.job_pricing as Row | Row[])?.supplier_price),
+        supplierId: (r.awarded_to as string | null) ?? null,
+        satisfaction: num((r.rating as Row | null)?.satisfaction),
+        supplierErrors: ((r.return_events as Row[] | null) ?? []).filter((e) => e.category === "supplier_error").length,
+        changeRequests: ((r.change_requests as Row[] | null) ?? []).length,
+        lastAt: [r.created_at, r.awarded_at, r.completed_at].filter(Boolean).sort().at(-1) as string,
+      }));
     },
   };
 }

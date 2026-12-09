@@ -2,6 +2,7 @@
 // without logging in. Kept in server memory; resets when the dev server restarts.
 // Which persona you are is a cookie, changed with the "Viewing as" bar.
 import "server-only";
+import { demoClaimInvite, demoSetContact } from "@/lib/compliance/demo-store";
 import { demoSupplierList } from "@/lib/procurement/demo-store";
 import type { BusinessStage, MemberRole, OrgType } from "./domain";
 
@@ -35,17 +36,25 @@ export const demoPersona = (id: string | undefined): DemoPersona =>
   demoState().personas.find((p) => p.id === id) ?? demoState().personas[0];
 export const demoOrg = (id: string) => demoState().orgs.find((o) => o.id === id) ?? null;
 
-/** A new supplier application in demo mode: a pending panel entry and a persona to view it as. */
+/**
+ * A new supplier application in demo mode: a pending panel entry and a persona to view it as.
+ * If SMB staff added this supplier and invited the email, the new account is linked to that entry.
+ */
 export function addDemoSupplierApplicant(p: { businessName: string; email: string; categories: string[] }): DemoPersona {
   const n = demoState().personas.length + 1;
-  const supplierId = `s-new-${n}`;
-  const org: DemoOrg = { id: `demo-sup-${n}`, name: p.businessName, type: "supplier", stage: null, supplierId, createdAt: new Date().toISOString() };
+  const invited = demoClaimInvite(p.email);
+  const supplierId = invited ?? `s-new-${n}`;
+  const name = invited ? (demoSupplierList().find((s) => s.id === invited)?.name ?? p.businessName) : p.businessName;
+  const org: DemoOrg = { id: `demo-sup-${n}`, name, type: "supplier", stage: null, supplierId, createdAt: new Date().toISOString() };
   demoState().orgs.push(org);
-  demoSupplierList().push({
-    id: supplierId, name: p.businessName, categories: p.categories, quality: null, onTimePct: null, csat: null, jobs: 0,
-    typicalDays: null, priceBand: null, location: null, notes: null, regulatedBy: null, approved: false, kpiTime: null, kpiQuality: null, kpiCost: null,
-  });
-  const persona: DemoPersona = { id: `applicant-${n}`, label: `New supplier: ${p.businessName}`, userId: `demo-applicant-${n}`, email: p.email, orgId: org.id, role: "owner" };
+  if (!invited) {
+    demoSupplierList().push({
+      id: supplierId, name: p.businessName, categories: p.categories, quality: null, onTimePct: null, csat: null, jobs: 0,
+      typicalDays: null, priceBand: null, location: null, notes: null, regulatedBy: null, approved: false, tier: null, suspendedAt: null, matchable: [], kpiTime: null, kpiQuality: null, kpiCost: null,
+    });
+  }
+  demoSetContact(supplierId, p.email);
+  const persona: DemoPersona = { id: `applicant-${n}`, label: `New supplier: ${name}`, userId: `demo-applicant-${n}`, email: p.email, orgId: org.id, role: "owner" };
   demoState().personas.push(persona);
   return persona;
 }

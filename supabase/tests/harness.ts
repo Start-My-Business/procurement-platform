@@ -20,6 +20,8 @@ export type Db = {
   admin<T extends Row = Row>(sql: string, params?: unknown[]): Promise<T[]>;
   /** Create a user through the real sign-up trigger; returns their new organisation's id. */
   signUp(id: string, email: string, meta: object): Promise<string>;
+  /** Give a supplier verified sample documents and the Code (seed.sql), a tier, and approve it. */
+  approveSupplier(supplierId: string): Promise<void>;
 };
 
 export async function createDb(): Promise<Db> {
@@ -45,5 +47,9 @@ export async function createDb(): Promise<Db> {
     );
     return r.id;
   };
-  return { db, as, admin, signUp };
+  const approveSupplier: Db["approveSupplier"] = async (supplierId) => {
+    await admin("select public.dev_sample_compliance($1)", [supplierId]);
+    await admin("update suppliers set tier = coalesce(tier, 'standard'), approved = true where id = $1", [supplierId]);
+  };
+  return { db, as, admin, signUp, approveSupplier };
 }

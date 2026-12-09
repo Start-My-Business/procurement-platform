@@ -2,9 +2,12 @@
 export const env = {
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
   supabaseKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
-  // Server only. Used for one thing: looking up who to email about a request (the other side's
-  // address isn't readable by the person acting). Without it, those emails are skipped.
+  // Server only. Used for two things: looking up who to email about a request (the other side's
+  // address isn't readable by the person acting), and the daily compliance reminder run, which
+  // has no signed-in user. Without it, those emails are skipped.
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY ?? "",
+  // Server only. The scheduled compliance run (/api/cron/compliance) must send it as a bearer token.
+  cronSecret: process.env.CRON_SECRET ?? "",
   appUrl: (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, ""),
   anthropicKey: process.env.ANTHROPIC_API_KEY ?? "",
   anthropicModel: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",

@@ -23,9 +23,13 @@ async function List() {
               </div>
             </td>
             <td>
-              <div className="flex max-w-xs flex-wrap gap-1">
-                {s.categories.map((c) => <Badge key={c}>{c}</Badge>)}
-              </div>
+              {s.matchable.length ? (
+                <div className="flex max-w-xs flex-wrap gap-1">
+                  {s.matchable.map((c) => <Badge key={c}>{c}</Badge>)}
+                </div>
+              ) : (
+                <span className="text-[12.5px] text-muted">Not taking new requests right now</span>
+              )}
             </td>
             <td>{s.kpiTime != null ? pct(s.kpiTime) : s.onTimePct != null ? `${s.onTimePct}%` : "new"}</td>
             <td>{s.kpiQuality != null ? pct(s.kpiQuality) : s.quality != null ? `${s.quality.toFixed(1)} / 5` : "new"}</td>
@@ -38,6 +42,7 @@ async function List() {
       </Table>
       <p className="px-5 py-3 text-[12.5px] text-muted">
         Time: quotes sent on time and jobs finished by the agreed date. Quality: jobs with no work returned for supplier error. Satisfaction: the average of customers’ sign-off ratings. Measured over the last 12 months.
+        Services listed are the ones SMB has checked the supplier’s insurance and registrations for, and they’re in date today.
       </p>
     </Card>
   );
@@ -46,7 +51,7 @@ async function List() {
 export default function SuppliersPage() {
   return (
     <>
-      <PageHeader title="Approved suppliers" sub="Only suppliers on this list are matched to requests. Ratings update each time you sign work off." />
+      <PageHeader title="Approved suppliers" sub="Only suppliers on this list, with their compliance documents checked and in date, are matched to requests. Ratings update each time you sign work off." />
       <Suspense fallback={<Skeleton className="h-80" />}>
         <List />
       </Suspense>

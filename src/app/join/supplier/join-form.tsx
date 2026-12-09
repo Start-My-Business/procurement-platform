@@ -7,7 +7,7 @@ import { joinAsSupplierAction, type JoinState } from "./actions";
 // Services on the marketplace. "Other services" aren't offered to suppliers yet.
 const GROUPS = SERVICE_GROUPS.filter((g) => !("note" in g));
 
-export function JoinForm() {
+export function JoinForm({ email }: { email?: string }) {
   const [state, action, pending] = useActionState<JoinState, FormData>(joinAsSupplierAction, {});
 
   if (state.sent) {
@@ -24,7 +24,7 @@ export function JoinForm() {
         <Input id="businessName" name="businessName" autoComplete="organization" required placeholder="e.g. Legal Supplier A Ltd" />
       </Field>
       <Field label="Contact email" htmlFor="email" hint="We'll email you a link to sign in. No password needed.">
-        <Input id="email" name="email" type="email" autoComplete="email" required placeholder="supplier@example.com" />
+        <Input id="email" name="email" type="email" autoComplete="email" required placeholder="supplier@example.com" defaultValue={email} />
       </Field>
       <fieldset className="space-y-3">
         <legend className="text-[13px] font-semibold">Service categories (pick all that apply)</legend>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ActionForm, SubmitButton } from "@/components/action-form";
+import { ActionForm, FileInput, SubmitButton } from "@/components/action-form";
 import { TermsDoc } from "@/components/procurement";
 import { Badge, Card, CardHeader, Disclosure, Field, Input, Notice, PageHeader, RadioCard, Skeleton, Table, Textarea } from "@/components/ui";
 import { formatDate, gbp, markupFor, withMarkup, type Terms, type TermsKind } from "@/lib/procurement/domain";
@@ -32,7 +32,7 @@ function AddVersion({ kind, current }: { kind: TermsKind; current: Terms | null 
         <Textarea id={`${k}-body`} name="body" rows={8} maxLength={50000} defaultValue={current?.body ?? ""} />
       </Field>
       <Field label="PDF" hint="If you chose to upload a PDF." htmlFor={`${k}-file`}>
-        <Input id={`${k}-file`} name="file" type="file" accept="application/pdf,.pdf" />
+        <FileInput id={`${k}-file`} name="file" accept="application/pdf,.pdf" />
       </Field>
       <SubmitButton pendingLabel="Saving…">Save as a new version</SubmitButton>
     </ActionForm>

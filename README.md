@@ -53,8 +53,13 @@ app with breakpoints in both server and browser code.
 
 **SMB staff** are the members of the "Start My Business" organisation (type `smb`). Nobody can
 make themselves staff from the app. To try every role with your own sign-ins, follow the steps in
-`supabase/dev-roles.sql`: it makes one account staff, approves a supplier and adds a sample
-request for a customer.
+`supabase/dev-roles.sql`: it makes one account staff, approves a supplier (with sample
+compliance documents) and adds a sample request for a customer.
+
+**Supplier compliance reminders** run once a day from `GET /api/cron/compliance`. Set
+`CRON_SECRET` and `SUPABASE_SECRET_KEY`, and have your scheduler send
+`Authorization: Bearer <CRON_SECRET>` (Vercel Cron does this for you). Staff can also send due
+reminders from the Suppliers page.
 
 ## Project layout
 
@@ -63,13 +68,19 @@ src/
   app/
     page.tsx                  Front door: "Is your business new, or already trading?"
     welcome/                  The same question for signed-in customers who haven't answered
-    join/supplier/            Supplier sign-up (pending until staff approve)
+    join/supplier/            Supplier sign-up (pending until staff approve); ?email= from an
+                              invitation fills in the address
     join/accountant/          "Coming soon" until the accountant portal (Phase 7)
     home/route.ts             Sends each signed-in person to their own portal
-    supplier/                 Supplier portal: overview, quotes, jobs, packages, fee and terms
-    staff/                    Staff console: suppliers, customers, requests, packages, markup,
-                              event log, email outbox
+    supplier/                 Supplier portal: overview (with onboarding steps), quotes, jobs,
+                              packages, fee and terms, compliance documents, Code of Conduct,
+                              performance (KPI targets)
+    staff/                    Staff console: supplier compliance (list, and [id]/ to verify,
+                              approve, suspend), customer monitoring, requests, packages,
+                              markup, event log, email outbox
     files/terms/[id]/         Serves a supplier's terms PDF to people allowed to read it
+    files/compliance/[id]/    Serves a compliance document to its supplier and to staff
+    api/cron/compliance/      Daily expiry reminders (needs CRON_SECRET)
     (app)/                    Customer portal: sidebar layout + modules
       procurement/
         page.tsx              Overview: on-time %, budget, quality, to-dos, pipeline
@@ -85,6 +96,8 @@ src/
   components/ui.tsx           Shared buttons, cards, badges, form fields, tables
   components/action-form.tsx  Form that calls a Server Action and shows its error or result
   components/procurement.tsx  Procurement pieces shared by the customer and supplier portals
+  components/compliance.tsx   Compliance checklist rows, documents table, KPI targets
+  content/supplier-code-v1.ts The Supplier Code of Conduct text (version 1.0)
   components/app-shell.tsx    Portal frame (sidebar, account box); menus in portal-nav.ts
   lib/
     procurement/domain.ts     Business rules (scoring, markup, statuses, metrics), unit tested
@@ -95,6 +108,11 @@ src/
     procurement/notify.ts     Emails to the other side when a request changes
     ai.ts                     Claude: scope drafting, supplier matching, which quote to pick,
                               terms comparison; each has a fallback without Claude
+    compliance/requirements.ts What each service needs (documents, minimum cover, tier)
+    compliance/domain.ts      Checklist, score, who can be matched, expiry reminders, KPI
+                              targets, customer monitoring; unit tested
+    compliance/repo.ts        Data access for supplier compliance: Supabase and demo versions
+    compliance/reminders.ts   Sends due expiry reminders (staff button and the daily run)
     platform/domain.ts        Organisation types, the front-door answer, where each person lands
     platform/repo.ts          Customer profile, supplier entry, events, consents, staff lists
     email/                    Sending email: Resend, or a log-only outbox without a key
@@ -104,6 +122,8 @@ supabase/
   migrations/                 Database schema and security rules
   tests/rls.test.ts           Security tests: what each role can see and change
   tests/procurement.test.ts   Procurement rules in the database: prices, terms, every path
+  tests/compliance.test.ts    Supplier compliance in the database: documents, approval, and
+                              who can be matched
   seed.sql                    Sample (placeholder) suppliers
   dev-roles.sql               Make your own sign-ins staff, supplier and customer
 ```
@@ -124,6 +144,9 @@ supabase/
   change (quote, award, milestone, change request, sign-off) goes through a database function
   that checks who is acting and what state the request is in. Suppliers read their requests
   through `supplier_work()`, which returns their own prices only.
+- **Only compliant suppliers get new work.** A database function (`supplier_eligible`) checks
+  approval, tier, suspension, the Code of Conduct and every required document before a supplier
+  can be invited, quote, be awarded or have a package ordered. Demo mode applies the same rule.
 - **Every organisation has a type** (customer, supplier, practice, smb), and the type decides
   the portal. Pages and actions check it with `requireCustomer()`, `requireSupplier()` or
   `requireStaff()`.
@@ -160,12 +183,11 @@ The build order is in `docs/BUILD_SPEC.md`; where it's up to is in `docs/PROGRES
 
 1. Push this folder to a GitHub repository.
 2. Import it at https://vercel.com/new and add the same environment variables as `.env.local`.
+   Add a daily cron job for `/api/cron/compliance` (see above).
 3. Add `https://<your-domain>/auth/callback` to Supabase's redirect URLs.
 
 ## Not built yet
 
-- **Supplier compliance** (documents, verification, tiers, expiry) and the supplier KPI
-  dashboard: Phase 2.
 - **Emails to the other side** need `SUPABASE_SECRET_KEY` with a real Supabase project
   (`docs/DECISIONS.md`, P1-13). In demo mode they go to the staff outbox.
 - **Payments** (Stripe) for fixed-price services and memberships.

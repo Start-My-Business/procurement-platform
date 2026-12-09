@@ -65,6 +65,14 @@ export type Supplier = {
   notes: string | null;
   regulatedBy: string | null;
   approved: boolean;
+  /** Assigned by SMB staff when approving (Phase 2). */
+  tier: "critical" | "high" | "standard" | null;
+  suspendedAt: string | null;
+  /**
+   * The services this supplier can be sent new work for today: approved, not suspended, and
+   * every required compliance document verified and in date (src/lib/compliance/domain.ts).
+   */
+  matchable: string[];
   /** KPIs from the Supplier Code (section 10), as percentages. Null until measured. */
   kpiTime: number | null;
   kpiQuality: number | null;
@@ -450,11 +458,14 @@ export function todos(requests: ProcurementRequest[], now = today()): Todo[] {
 }
 
 // ---------- supplier matching (used when Claude isn't available) ----------
+/** Whether a supplier can be invited, quote or be awarded new work for this service today. */
+export const canTakeWork = (s: Pick<Supplier, "approved" | "matchable">, category: string) => s.approved && s.matchable.includes(category);
+
 export type Match = { supplierId: string; fit: number; reason: string };
 
 export function rankSuppliers(category: string, suppliers: Supplier[]): Match[] {
   return suppliers
-    .filter((s) => s.approved && s.categories.includes(category))
+    .filter((s) => canTakeWork(s, category))
     .map((s) => ({
       supplierId: s.id,
       fit: Math.round((qualityScore(s) / 100) * 40 + ((s.kpiTime ?? s.onTimePct ?? 80) / 100) * 30 + (satisfactionScore(s) / 100) * 30),

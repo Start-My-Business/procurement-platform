@@ -1,4 +1,5 @@
 import "server-only";
+import { demoMatchable } from "@/lib/compliance/demo-store";
 import { demoLog } from "@/lib/platform/demo-events";
 import { demoOrg } from "@/lib/platform/demo-store";
 import type { Session } from "@/lib/session";
@@ -46,10 +47,10 @@ const SUPPLIERS: Supplier[] = [
   ["s5", "Pixel & Post", ["Website design & creation", "Logo design", "Content writing"], 4.3, 82, 4.4, 143, 21, "££", "Brighton", "WordPress and Webflow sites for service businesses.", null],
   ["s6", "Brightside Studio", ["Logo design", "Social media marketing"], 4.0, 90, 4.2, 76, 10, "£", "Remote", "Brand identities and launch campaigns.", null],
   ["s7", "Rankwise SEO", ["SEO", "Content writing"], 4.2, 85, 4.0, 58, 30, "££", "Birmingham", "Technical SEO audits and local search.", null],
-  ["s8", "Stackforge Dev", ["MVP development", "Software development", "Mobile app development"], 4.5, 79, 4.4, 34, 60, "£££", "London", "React, Node and Flutter MVPs for early-stage startups.", null],
+  ["s8", "Stackforge Dev", ["Website design & creation", "MVP development", "Software development", "Mobile app development"], 4.5, 79, 4.4, 34, 60, "£££", "London", "React, Node and Flutter MVPs for early-stage startups.", null],
 ].map(([id, name, categories, quality, onTimePct, csat, jobs, typicalDays, priceBand, location, notes, regulatedBy]) => ({
   id, name, categories, quality, onTimePct, csat, jobs, typicalDays, priceBand, location,
-  notes: `Sample supplier (placeholder). ${notes}`, regulatedBy, approved: true, kpiTime: null, kpiQuality: null, kpiCost: null,
+  notes: `Sample supplier (placeholder). ${notes}`, regulatedBy, approved: true, tier: null, suspendedAt: null, matchable: [], kpiTime: null, kpiQuality: null, kpiCost: null,
 }) as Supplier);
 
 type DQuote = {
@@ -252,6 +253,9 @@ export const demoSupplierList = () => store().suppliers;
 const fail = (msg: string): never => {
   throw new ActionError(msg);
 };
+/** Like public.supplier_eligible(): approved, not suspended, documents in order for this service. */
+const eligible = (supplierId: string, category: string) => Boolean(store().suppliers.find((s) => s.id === supplierId)?.approved) && demoMatchable(supplierId).includes(category);
+const withMatchable = (s: Supplier): Supplier => ({ ...clone(s), matchable: s.approved ? demoMatchable(s.id) : [] });
 const publicTerms = ({ bytes, ...t }: DTerms): Terms => {
   void bytes;
   return clone(t);
@@ -412,7 +416,7 @@ export function demoProcurement(session: Session) {
         .packages.filter((p) => p.active && (!category || p.category === category))
         .flatMap((p) => {
           const s = store().suppliers.find((x) => x.id === p.supplierId && x.approved);
-          if (!s) return [];
+          if (!s || !eligible(s.id, p.category)) return [];
           return [{
             id: p.id, category: p.category, name: p.name, summary: p.summary, deliverables: p.deliverables, acceptance: p.acceptance,
             turnaroundDays: p.turnaroundDays, price: withMarkup(p.supplierPrice, markupFor(store().rules, p.supplierId, p.category)),
@@ -422,7 +426,7 @@ export function demoProcurement(session: Session) {
         .sort((a, b) => a.price - b.price || a.name.localeCompare(b.name));
     return {
       async listSuppliers() {
-        return clone(store().suppliers.filter((s) => s.approved));
+        return store().suppliers.filter((s) => s.approved).map(withMatchable);
       },
       async listRequests() {
         return [...mine()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(customerView);
@@ -446,7 +450,7 @@ export function demoProcurement(session: Session) {
         if (!isCustomer) fail("Only customers can request quotes");
         const ids = input.invites.map((i) => i.supplierId);
         if (!ids.length || ids.length > 10) fail("Pick between 1 and 10 suppliers");
-        const ok = new Set(store().suppliers.filter((s) => s.approved && s.categories.includes(input.category)).map((s) => s.id));
+        const ok = new Set(store().suppliers.filter((s) => eligible(s.id, input.category)).map((s) => s.id));
         if (new Set(ids).size !== ids.length || ids.some((id) => !ok.has(id))) fail("Every supplier must be approved for this service, and picked once");
         if (input.quoteDeadline < today()) fail("The quote deadline can't be in the past");
         const pkg = input.packageId ? store().packages.find((p) => p.id === input.packageId && p.active) : undefined;
@@ -467,7 +471,7 @@ export function demoProcurement(session: Session) {
         if (!isCustomer) fail("Only customers can place orders");
         const p = store().packages.find((x) => x.id === packageId && x.active);
         const s = p && store().suppliers.find((x) => x.id === p.supplierId && x.approved);
-        if (!p || !s) return fail("This package isn't available any more");
+        if (!p || !s || !eligible(s.id, p.category)) return fail("This package isn't available any more");
         const pct = markupFor(store().rules, s.id, p.category);
         const price = withMarkup(p.supplierPrice, pct);
         const termsId = currentOf(s.id, "terms")?.id ?? null;
@@ -492,6 +496,7 @@ export function demoProcurement(session: Session) {
         const r = ownRequest(requestId);
         if (r.status !== "quotes") fail("Request is not open for quotes");
         const q = r.quotes.find((x) => x.supplierId === supplierId) ?? fail("No quote from this supplier");
+        if (!eligible(supplierId, r.category)) fail("This supplier can’t take on new work right now: their compliance documents need updating. Choose another quote, or try again later.");
         const acc = acceptance(supplierId, q.termsId, q.elId, accept);
         startJob(r, supplierId, q.supplierPrice, q.markupPct, q.customerPrice, q.startDate, q.finishDate);
         r.termsAcceptance = acc;
@@ -555,7 +560,7 @@ export function demoProcurement(session: Session) {
     return {
       async me(): Promise<SupplierEntry | null> {
         const s = store().suppliers.find((x) => x.id === mySupplierId);
-        return s ? { ...clone(s), orgId: session.orgId } : null;
+        return s ? { ...withMatchable(s), orgId: session.orgId } : null;
       },
       async listWork() {
         if (!mySupplierId) return [];
@@ -602,7 +607,7 @@ export function demoProcurement(session: Session) {
         const sid = myId();
         const r = invitedRequest(requestId);
         if (r.status !== "quotes") fail("This request is no longer taking quotes");
-        if (!store().suppliers.find((s) => s.id === sid)?.approved) fail("Your supplier account isn't approved");
+        if (!eligible(sid, r.category)) fail("You can’t send quotes for this service until your compliance documents are up to date. See Compliance documents.");
         if (!(q.price > 0) || q.price > 10_000_000) fail("Enter a price");
         if (!q.startDate || !q.finishDate || q.finishDate < q.startDate) fail("Add a start date and a finish date after the start");
         const pct = markupFor(store().rules, sid, r.category);
@@ -688,7 +693,22 @@ export function demoProcurement(session: Session) {
       },
       async listAllSuppliers() {
         guard();
-        return store().suppliers.map((s) => ({ ...clone(s), orgId: null }));
+        return store().suppliers.map((s) => ({ ...withMatchable(s), orgId: null }));
+      },
+      async listMonitorJobs() {
+        guard();
+        return store().requests.map((r) => ({
+          orgId: r.orgId,
+          category: r.category,
+          status: r.status,
+          customerPrice: r.awardedPrice,
+          supplierPrice: r.job?.supplierPrice ?? null,
+          supplierId: r.awardedTo,
+          satisfaction: r.rating?.satisfaction ?? null,
+          supplierErrors: r.returns.filter((e) => e.category === "supplier_error").length,
+          changeRequests: r.changes.length,
+          lastAt: [r.createdAt, r.awardedAt, r.completedAt].filter((x): x is string => Boolean(x)).sort().at(-1)!,
+        }));
       },
     };
   };

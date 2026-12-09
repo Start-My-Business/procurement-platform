@@ -32,8 +32,15 @@ export const SUPPLIER_NAV: NavItem[] = [
       { label: "Platform fee & terms", href: "/supplier/terms" },
     ],
   },
-  { label: "Compliance documents" },
-  { label: "Performance" },
+  {
+    label: "Compliance",
+    href: "/supplier/compliance",
+    children: [
+      { label: "Compliance documents", href: "/supplier/compliance" },
+      { label: "Code of Conduct", href: "/supplier/code" },
+      { label: "Performance", href: "/supplier/performance" },
+    ],
+  },
 ];
 
 export const STAFF_NAV: NavItem[] = [
@@ -51,6 +58,4 @@ export const STAFF_NAV: NavItem[] = [
       { label: "Email outbox", href: "/staff/outbox" },
     ],
   },
-  { label: "Document verification" },
-  { label: "Monitoring" },
 ];

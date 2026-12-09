@@ -6,6 +6,7 @@
 --      supplier  "I'm a supplier" on the home page
 --      staff     sign up as a customer (this script then adds them to SMB staff)
 -- 2. Put the addresses below, then run this whole file in the Supabase SQL editor.
+--    It needs seed.sql to have been run first (for the sample compliance documents).
 --    It's safe to run more than once.
 
 do $$
@@ -32,10 +33,13 @@ begin
      where lower(u.email) = lower(supplier_email)
      limit 1;
     if dev_supplier is not null then
-      -- Approve them, and make sure they offer logo design so the sample request can reach them.
-      update public.suppliers set approved = true,
-             categories = case when 'Logo design' = any (categories) then categories else categories || '{"Logo design"}'::text[] end
+      -- Make sure they offer logo design so the sample request can reach them, give them sample
+      -- (placeholder) compliance documents, then approve them.
+      update public.suppliers
+         set categories = case when 'Logo design' = any (categories) then categories else categories || '{"Logo design"}'::text[] end
        where id = dev_supplier;
+      perform public.dev_sample_compliance(dev_supplier);
+      update public.suppliers set tier = coalesce(tier, 'standard'), approved = true where id = dev_supplier;
       if not exists (select 1 from public.standard_packages where supplier_id = dev_supplier) then
         insert into public.standard_packages (supplier_id, category, name, summary, deliverables, acceptance, turnaround_days, supplier_price)
         values (dev_supplier, 'Logo design', 'Sample: logo refresh', 'Sample package (placeholder) for trying the supplier portal.',

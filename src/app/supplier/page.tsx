@@ -3,19 +3,52 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { KpiCards } from "@/components/procurement";
 import { Badge, ButtonLink, Card, CardHeader, Notice, PageHeader, Skeleton, Stat } from "@/components/ui";
-import { supplierStatus } from "@/lib/platform/domain";
+import { checklist, codeAccepted, lineProblem, panelState, type ComplianceProfile } from "@/lib/compliance/domain";
 import { categoryLabel, daysBetween, formatDate, gbp, pendingChanges, today } from "@/lib/procurement/domain";
 import { activeJobs, completedJobs, quotesNeeded, supplierAlerts } from "@/lib/procurement/supplier";
-import { loadSupplier } from "./_data";
+import { loadCompliance, loadSupplier } from "./_data";
+
+/** The four steps from sign-up to the matching pool (shown until SMB approves). */
+function Onboarding({ p, now }: { p: ComplianceProfile; now: string }) {
+  const docsDone = p.categories.length > 0 && checklist(p, now).filter((l) => l.rule.required).every((l) => l.state === "verified" || l.state === "pending" || l.state === "expiring");
+  const steps = [
+    { done: p.categories.length > 0, title: "Choose your services", detail: "What you offer decides which documents you need.", href: "/supplier/compliance" },
+    { done: docsDone, title: "Upload your documents", detail: "Insurance, registrations and your GDPR policy.", href: "/supplier/compliance" },
+    { done: codeAccepted(p.code), title: "Accept the Supplier Code of Conduct", detail: "Read it and sign the acceptance at the end.", href: "/supplier/code" },
+    { done: p.approved, title: "SMB review", detail: "We verify each document, assign your tier and add you to the panel. Usually within two working days.", href: null },
+  ];
+  const next = steps.findIndex((x) => !x.done);
+  return (
+    <Card>
+      <CardHeader title="Join the SMB supplier panel" sub="Four steps to start receiving requests for quotes." />
+      <ol className="divide-y divide-line">
+        {steps.map((x, i) => (
+          <li key={x.title} className="flex items-start gap-3 px-5 py-3">
+            <span aria-hidden className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${x.done ? "bg-good text-bg" : i === next ? "bg-char text-bg" : "bg-tile-2 text-muted"}`}>
+              {x.done ? "✓" : i + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold">
+                {x.title}
+                <span className="sr-only">{x.done ? " (done)" : i === next ? " (next step)" : ""}</span>
+              </div>
+              <div className="text-[13px] text-muted">{x.detail}</div>
+            </div>
+            {x.href && i === next && <ButtonLink href={x.href} size="sm">Continue</ButtonLink>}
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
 
 export const metadata: Metadata = { title: "Supplier portal" };
 
 async function Overview() {
-  const { me, work, currentTerms } = await loadSupplier();
+  const [{ me, work, currentTerms }, { profile }] = await Promise.all([loadSupplier(), loadCompliance()]);
   if (!me) {
     return <Notice tone="bad">We couldn’t find your supplier details. Contact Start My Business and we’ll sort it out.</Notice>;
   }
-  const status = supplierStatus(me.approved);
   const active = activeJobs(work);
   const done = completedJobs(work);
   const need = quotesNeeded(work);
@@ -23,14 +56,33 @@ async function Overview() {
   const overdue = active.filter((w) => now > w.job!.finishDate).length;
   const changes = active.filter((w) => pendingChanges(w.job!.changes, "customer").length).length;
   const earned = [...active, ...done].reduce((a, w) => a + (w.job?.supplierPrice ?? 0), 0);
-  const alerts = supplierAlerts(work, me, Boolean(currentTerms), now);
+  const status = profile ? panelState(profile, now) : { label: me.approved ? "Approved" : "Applicant", tone: "warn" as const, detail: "" };
+  // Compliance problems come first: they stop new work.
+  const docAlerts = profile
+    ? [...new Set(checklist(profile, now).filter((l) => l.rule.required && l.state !== "missing").map(lineProblem).filter((x): x is string => Boolean(x)))].map((text) => ({
+        tone: "bad" as const,
+        text,
+        href: "/supplier/compliance",
+      }))
+    : [];
+  const expiring = profile ? checklist(profile, now).filter((l) => l.state === "expiring" && !l.renewalPending) : [];
+  const alerts = [
+    ...(profile?.approved ? docAlerts : []),
+    ...expiring.map((l) => ({ tone: "warn" as const, text: `${l.requirement.label} expires on ${formatDate(l.valid!.expiresOn!)}. Upload the renewal.`, href: "/supplier/compliance" })),
+    ...(profile?.approved && !codeAccepted(profile.code) ? [{ tone: "bad" as const, text: "Accept the current Supplier Code of Conduct to keep receiving requests.", href: "/supplier/code" }] : []),
+    ...supplierAlerts(work, me, Boolean(currentTerms), now),
+  ];
 
   return (
     <div className="space-y-6">
+      {profile && !profile.approved && <Onboarding p={profile} now={now} />}
       <Card>
         <CardHeader title={me.name} sub="Your entry on the SMB supplier panel" action={<Badge tone={status.tone}>{status.label}</Badge>} />
         <div className="space-y-3 px-5 py-4">
-          <p className="text-sm">{status.detail}</p>
+          <p className="text-sm">
+            {status.detail}{" "}
+            <Link href="/supplier/compliance" className="underline underline-offset-2">Compliance documents</Link>
+          </p>
           <div className="flex flex-wrap gap-1.5">
             {me.categories.length ? me.categories.map((c) => <Badge key={c}>{c}</Badge>) : <span className="text-sm text-muted">No services yet</span>}
           </div>

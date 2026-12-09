@@ -219,3 +219,53 @@ export function Disclosure({ summary, children, open }: { summary: ReactNode; ch
     </details>
   );
 }
+
+/** A compliance score out of 100 in a ring (supplier-compliance.html): green 90+, amber 70+, red below. */
+export function ScoreRing({ score, size = "md" }: { score: number; size?: "sm" | "md" | "lg" }) {
+  const color = score >= 90 ? "border-good text-good" : score >= 70 ? "border-warn text-warn" : "border-bad text-bad";
+  const dims = { sm: "size-11 text-base border-[3px]", md: "size-16 text-xl border-4", lg: "size-20 text-2xl border-[5px]" }[size];
+  return (
+    <div role="img" aria-label={`Compliance score ${score} out of 100`} className={cx("grid shrink-0 place-items-center rounded-full font-extrabold", color, dims)}>
+      {score}
+    </div>
+  );
+}
+
+/** Tabs that are links (each tab is its own address), so they work without JavaScript. */
+export function LinkTabs({ tabs, current, label }: { tabs: { id: string; label: ReactNode; href: string }[]; current: string; label: string }) {
+  return (
+    <nav aria-label={label} className="flex flex-wrap gap-1 border-b border-line">
+      {tabs.map((t) => (
+        <Link
+          key={t.id}
+          href={t.href}
+          aria-current={t.id === current ? "page" : undefined}
+          className={cx(
+            "-mb-px border-b-2 px-3 py-2 text-sm font-semibold",
+            t.id === current ? "border-char text-ink" : "border-transparent text-muted hover:text-ink"
+          )}
+        >
+          {t.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** A stat tile that filters a list when clicked (prototype stat band). */
+export function StatLink({ label, value, tone, href, active }: { label: string; value: ReactNode; tone?: Tone; href: string; active?: boolean }) {
+  const color = tone === "good" ? "text-good" : tone === "warn" ? "text-warn" : tone === "bad" ? "text-bad" : "";
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "true" : undefined}
+      className={cx("block rounded-2xl border p-4 hover:bg-tile", active ? "border-char outline-2 outline-char" : "border-line")}
+    >
+      <div className="text-[13px] text-muted">
+        {label}
+        {active && <span className="ml-1 font-semibold text-ink">(filtered)</span>}
+      </div>
+      <div className={cx("mt-1 text-[28px] font-extrabold tracking-tight", color)}>{value}</div>
+    </Link>
+  );
+}

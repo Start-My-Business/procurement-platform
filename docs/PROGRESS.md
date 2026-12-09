@@ -4,8 +4,8 @@ Where the build is up to. Each phase ends with: `npm run check` and `npm run bui
 rules have unit tests, new tables have RLS tests, the flow has been clicked through, and this
 file is updated. Then the phase stops for review. Open questions are in `docs/DECISIONS.md`.
 
-**Current status:** Phase 1 built and verified in demo mode; stopped for review. Phases 0 and 1
-are **not verified with real sign-in** (waiting for the Supabase project). (8 Dec 2026)
+**Current status:** Phase 2 built and verified in demo mode; stopped for review (not committed).
+Phases 0 to 2 are **not verified with real sign-in** (waiting for the Supabase project). (8 Dec 2026)
 
 ## Before Phase 0 (already in the repo)
 - [x] Next.js 16 app with Supabase sign-in by emailed link, and demo mode
@@ -137,18 +137,94 @@ walked through end to end, with the customer and the supplier each logged in sep
 - The Cost KPI shows "Not measured yet" until invoicing exists (B3).
 
 ## Phase 2: Supplier portal and compliance
-Status: not started
+Status: **built, waiting for review. Not verified with real sign-in. Not committed.** Decisions
+P2-1 to P2-14 and conflicts C7, C14 to C18 are in `docs/DECISIONS.md`. Migration:
+`supabase/migrations/20261210000000_supplier_compliance.sql` (not yet applied anywhere).
 
-- [ ] Supplier onboarding; document upload per service type
-- [ ] Staff verification: approve, reject with a reason, re-upload
-- [ ] Tiers (critical, high, standard)
-- [ ] Expiry reminders and automatic suspension from matching
-- [ ] Supplier Code of Conduct acceptance
-- [ ] Supplier KPI dashboard (targets vs actuals)
-- [ ] Staff monitoring dashboards; customer monitoring tab (spend, CSAT, at-risk alerts)
+- [x] Supplier onboarding: four steps on the supplier overview (services, documents, Code, SMB
+      review); services can be changed while applying
+- [x] Document upload per service type (`/supplier/compliance`): insurance with cover and expiry,
+      registration numbers, GDPR and other policies; rules per service from `supplier-compliance.html`,
+      merged across services; PDF, JPG or PNG up to 10 MB, checked from the file's contents
+- [x] Staff verification (`/staff/suppliers/[id]`): verify (confirming expiry and cover from the
+      certificate) or reject with a reason, which the supplier sees and is emailed; re-upload; a
+      newer upload replaces one still waiting; every upload kept for the audit trail
+- [x] Tiers (critical, high, standard): suggested from the services, set by staff at approval;
+      approval refused until every required document is verified and the Code accepted
+- [x] Expiry: reminders 60, 30 and 14 days before, and on expiry (to the supplier, and to SMB
+      staff if `SMB_STAFF_EMAIL` is set), each sent once; daily run at `/api/cron/compliance`;
+      from the day after expiry the supplier gets no new work for the services that need it
+- [x] Staff suspend (with a reason the supplier sees) and reinstate; work underway carries on
+- [x] Supplier Code of Conduct v1.0 (`/supplier/code`): full text, signed acceptance recorded with
+      the wording, version and date
+- [x] Matching enforced in the database for RFQ invites, quotes, award and package orders
+      (`supplier_eligible`), and in demo mode the same way; customers see only services a
+      supplier can be matched for today
+- [x] Supplier KPI dashboard (`/supplier/performance`): KPI cards and targets against actuals from
+      the Code (10.7), with the action when below target
+- [x] Staff supplier dashboard (`/staff/suppliers`): panel compliant %, non-compliant, documents to
+      check, expiring within 30 and 60 days (each filters the list), search, tier and status
+      filters, score, tier, next expiry, last reviewed; add and invite a supplier; send reminders
+- [x] Staff supplier record: checklist with review forms, all documents, KPIs, audit log and
+      staff-only notes, services, contact and invitation
+- [x] Customer monitoring (`/staff/customers`): customer spend, SMB revenue, at-risk count and
+      alert, status, jobs, satisfaction, last active; a page per customer with spend by service
+- [x] Staff overview: documents to check, expired or expiring
+- [ ] **Verified with real sign-in** on a Supabase project (supplier, staff and customer separately)
 
 **Done when:** an unverified or expired supplier can't receive RFQs, and staff can take a new
 supplier from sign-up to matching pool.
+
+### Verification (8 Dec 2026)
+- `npm run check`: type-check, lint and 178 tests pass: 101 database tests (34 security, 40
+  procurement, 27 compliance) and 77 unit tests (compliance rules, scoring, matching, expiry
+  reminders, KPI targets, customer monitoring, the staff dashboard filters, procurement).
+- `npm run build`: passes.
+- Database tests (PGlite, all migrations + seed): the rules in the database match the TypeScript
+  copy; suppliers upload only for themselves, only as pending, and can't edit, verify or delete;
+  customers and other suppliers can't read documents, files, notes or private fields; reject
+  with a reason and re-upload; insurance can't be verified without expiry and cover; a newer
+  upload replaces a pending one; the Code only in its current version; approval refused without
+  documents, the Code and a tier; **an unapproved supplier can't be invited; an expired
+  certificate stops RFQs, quotes, award and package orders from the day after expiry; a pending
+  renewal doesn't count, a verified one does; low cover doesn't count**; suspension blocks award
+  and its reason stays private; work underway carries on; suppliers can't approve, suspend or
+  reinstate themselves; reminders recorded once; invited emails join the staff-added entry.
+- Browser walk-through against the production build in demo mode (19 steps, all pass, no console
+  or server errors), each persona in its own browser profile: a new supplier signs up and sees
+  the onboarding steps; customers don't see them; a fake PDF is refused; PI, GDPR policy and ICO
+  number uploaded; a signature that doesn't match is refused, then the Code is accepted; staff
+  can't approve yet; staff reject the PI certificate (supplier emailed, sees the reason, uploads
+  again); staff verify all three, set the tier and approve; the supplier is in the matching pool
+  and customers see them; the supplier with expired insurance isn't offered; a suspended supplier
+  can't quote, and can once reinstated; staff add and invite a supplier, who joins the entry by
+  signing up from the link (email filled in); reminders sent once; staff can open a compliance
+  file, a customer can't; the KPI dashboard, staff record tabs and notes, customer monitoring
+  and the staff overview.
+- The Phase 1 walk-through (34 steps) still passes.
+- `/api/cron/compliance`: refused without the secret or with a wrong one; with it, sends the two
+  due reminders, then none on a second run.
+- Fixed during verification: a supplier who uploaded a document saw no confirmation, because the
+  upload form disappeared once the document was pending. The form now stays (as "Replace this
+  upload"). The demo sample supplier Stackforge Dev had a quote on a website request without
+  offering websites, so the new award check refused it; it now lists that service. The invited
+  supplier's sign-up page briefly showed a second, empty form; it now shows a placeholder until
+  the form with their email is ready.
+- Fixed after review: uploading a file over 10 MB crashed the page with "Unexpected end of form".
+  The proxy (`src/proxy.ts`) buffers request bodies only up to 10 MB by default and cut the
+  upload off. Its limit now matches the Server Action limit (11 MB, `next.config.ts`), so the
+  action refuses large files with its own message. File fields also refuse a file over 10 MB in
+  the browser, before it's sent (`FileInput` in `src/components/action-form.tsx`, also used for
+  terms PDFs). Checked with a 10.5 MB PDF: the browser stops it, and a forced submit gets the
+  "must be 10 MB or smaller" message.
+- Not yet checked: the migration on a hosted Supabase project, real sign-ins, file storage
+  there, real emails, and the scheduled reminder run.
+
+### Known behaviour
+- Approved suppliers on an existing database drop out of matching when this migration is applied,
+  until their documents are verified and they accept the Code (DECISIONS P2-3).
+- Compliance scores follow the prototype's weights. They're for display; matching uses the rule
+  in P2-1.
 
 ## Phase 3: Existing-business route
 Status: not started

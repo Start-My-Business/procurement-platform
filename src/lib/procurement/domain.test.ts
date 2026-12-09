@@ -35,7 +35,7 @@ import {
 
 const supplier = (id: string, over: Partial<Supplier> = {}): Supplier => ({
   id, name: id, categories: ["SEO"], quality: 4, onTimePct: 90, csat: 4, jobs: 10, typicalDays: 10,
-  priceBand: "££", location: null, notes: null, regulatedBy: null, approved: true, kpiTime: null, kpiQuality: null, kpiCost: null, ...over,
+  priceBand: "££", location: null, notes: null, regulatedBy: null, approved: true, tier: "standard", suspendedAt: null, matchable: over.categories ?? ["SEO"], kpiTime: null, kpiQuality: null, kpiCost: null, ...over,
 });
 
 const quote = (supplierId: string, price: number, finishDate = "2026-12-11", over: Partial<Quote> = {}): Quote => ({
@@ -221,6 +221,11 @@ describe("todos", () => {
 describe("rankSuppliers", () => {
   it("only returns approved suppliers that offer the service", () => {
     const list = [supplier("a"), supplier("b", { approved: false }), supplier("c", { categories: ["Logo design"] })];
+    expect(rankSuppliers("SEO", list).map((m) => m.supplierId)).toEqual(["a"]);
+  });
+
+  it("leaves out suppliers who can't take new work for the service (compliance)", () => {
+    const list = [supplier("a"), supplier("b", { matchable: [] })];
     expect(rankSuppliers("SEO", list).map((m) => m.supplierId)).toEqual(["a"]);
   });
 });

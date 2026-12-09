@@ -4,6 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import * as z from "zod/v4";
 import { env, isAiEnabled } from "@/lib/env";
 import {
+  canTakeWork,
   categoryLabel,
   cleanWeights,
   daysBetween,
@@ -113,7 +114,7 @@ export async function matchSuppliers(input: {
   neededBy: string | null;
   suppliers: Supplier[];
 }): Promise<AiResult<Match[]>> {
-  const pool = input.suppliers.filter((s) => s.approved && s.categories.includes(input.category));
+  const pool = input.suppliers.filter((s) => canTakeWork(s, input.category));
   const fallback = rankSuppliers(input.category, input.suppliers);
   if (!client || !pool.length) {
     return { value: fallback, note: client ? null : "Claude isn’t connected, so suppliers were ranked by their track record." };
