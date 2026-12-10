@@ -25,6 +25,7 @@ import {
   type ProcurementRequest,
   type Supplier,
 } from "@/lib/procurement/domain";
+import { pipelineStage, recordScores } from "@/lib/dashboard/domain";
 import { getRepo, type ProcurementRepo } from "@/lib/procurement/repo";
 import { requireCustomer } from "@/lib/session";
 import {
@@ -72,6 +73,7 @@ async function RequestDetail({ params, searchParams }: PageProps<"/procurement/r
       ) : (
         <Notice tone="neutral">This request was cancelled.</Notice>
       )}
+      {r.status !== "cancelled" && <RecordScores r={r} />}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-6">
@@ -121,6 +123,29 @@ async function RequestDetail({ params, searchParams }: PageProps<"/procurement/r
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Level 3 of the customer dashboard: the job's stage and its Time, Cost, Quality and Satisfaction. */
+function RecordScores({ r }: { r: ProcurementRequest }) {
+  const now = today();
+  return (
+    <Card aria-label="Scores" className="overflow-hidden">
+      <CardHeader
+        title="Time, cost, quality and satisfaction"
+        sub={<>On your dashboard as <strong>{pipelineStage(r, now)}</strong></>}
+        action={<Link href="/dashboard/pipeline" className="text-sm text-muted underline underline-offset-2">Dashboard</Link>}
+      />
+      <dl className="grid grid-cols-2 gap-px bg-line lg:grid-cols-4">
+        {recordScores(r, now).map((x) => (
+          <div key={x.label} className="bg-bg px-5 py-3">
+            <dt className="text-[12.5px] text-muted">{x.label}</dt>
+            <dd className="text-lg font-bold">{x.value}</dd>
+            <dd className="text-[12px] text-muted">{x.note}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
   );
 }
 

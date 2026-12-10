@@ -97,13 +97,17 @@ src/
     files/compliance/[id]/    Serves a compliance document to its supplier and to staff
     api/cron/compliance/      Daily expiry reminders and audit clean-up (needs CRON_SECRET)
     (app)/                    Customer portal: sidebar layout + modules
+      dashboard/              The customer's home: health score, next task, six tiles, quick
+                              wins; [section]/ has four KPIs, a breakdown chart, actions and the
+                              procurements behind them; ?kpi= lists the records behind a figure
       procurement/
         page.tsx              Overview: on-time %, budget, quality, to-dos, pipeline
         new/                  Wizard: standard package (order, or customise) or a custom
                               brief → AI-drafted scope → invite suppliers; new/order/ confirms
                               a package order
         requests/             List, and [id]/ for quotes, terms, scoring, award (with terms
-                              acceptance), delivery, change requests, sign-off
+                              acceptance), delivery, change requests, sign-off, and the job's
+                              Time, Cost, Quality and Satisfaction (the dashboard's record level)
         suppliers/            Approved supplier panel
         actions.ts            Server Actions: every change goes through here
     login/, auth/callback/    Emailed-link sign-in
@@ -147,6 +151,9 @@ src/
     toolkit/repo.ts           A business's roadmap: Supabase and demo
     toolkit/visitor.ts        A visitor's roadmap (cookie) and saving it on first order
     toolkit/ai.ts, link.ts    Claude's advice per stage (checklist fallback); linking requests
+    dashboard/domain.ts       Dashboard figures with the records behind each one, actions,
+                              next task, record scores; unit tested
+    dashboard/load.ts, repo.ts Gathers the inputs and keeps the metric snapshot up to date
     platform/domain.ts        Organisation types, the front-door answer, where each person lands
     platform/repo.ts          Customer profile, supplier entry, events, consents, staff lists
     email/                    Sending email: Resend, or a log-only outbox without a key
@@ -164,6 +171,7 @@ supabase/
                               the password, the fix share, undo, withdrawal
   tests/free-without-account.test.ts Visitors without an account: evidence, WordPress, fixes
                               by key only, 12-month expiry, withdrawal, claim on first order
+  tests/customer-dashboard.test.ts The dashboard's figures: who reads and saves them, source ids
   tests/startup-toolkit.test.ts The startup roadmap: who starts, reads and changes it, and
                               linking only the business's own requests
   seed.sql                    Sample (placeholder) suppliers

@@ -256,7 +256,7 @@ export function LinkTabs({ tabs, current, label }: { tabs: { id: string; label: 
 }
 
 /** A stat tile that filters a list when clicked (prototype stat band). */
-export function StatLink({ label, value, tone, href, active }: { label: string; value: ReactNode; tone?: Tone; href: string; active?: boolean }) {
+export function StatLink({ label, value, tone, href, active, note }: { label: string; value: ReactNode; tone?: Tone; href: string; active?: boolean; note?: ReactNode }) {
   const color = tone === "good" ? "text-good" : tone === "warn" ? "text-warn" : tone === "bad" ? "text-bad" : "";
   return (
     <Link
@@ -269,7 +269,55 @@ export function StatLink({ label, value, tone, href, active }: { label: string; 
         {active && <span className="ml-1 font-semibold text-ink">(filtered)</span>}
       </div>
       <div className={cx("mt-1 text-[28px] font-extrabold tracking-tight", color)}>{value}</div>
+      {note && <div className="text-[12.5px] text-muted">{note}</div>}
     </Link>
+  );
+}
+
+export type Bar = { label: string; display: string; value: number; href?: string; active?: boolean; flag?: string };
+/**
+ * A one-series breakdown (customer dashboard): one row per bar, label and value as text, so the
+ * numbers read without the chart. One neutral hue; status is shown in words (flag), not colour.
+ * A bar with an href opens the records behind it.
+ */
+export function BarList({ bars, max, label }: { bars: Bar[]; max?: number; label: string }) {
+  const top = Math.max(max ?? 0, ...bars.map((b) => b.value), 1);
+  return (
+    <ul aria-label={label} className="space-y-1">
+      {bars.map((b) => {
+        const inner = (
+          <>
+            <div className="flex items-baseline justify-between gap-3 text-[13px]">
+              <span className="min-w-0 truncate font-medium">{b.label}</span>
+              <span className="shrink-0 font-semibold tabular-nums">
+                {b.display}
+                {b.flag && <span className="ml-2"><Badge tone="warn">{b.flag}</Badge></span>}
+              </span>
+            </div>
+            <div aria-hidden className="mt-1 h-2 overflow-hidden rounded-full bg-tile-2">
+              {b.value > 0 && <div className="h-full rounded-full bg-char" style={{ width: `${Math.max(2, Math.min(100, (b.value / top) * 100))}%` }} />}
+            </div>
+          </>
+        );
+        return (
+          <li key={b.label + b.display}>
+            {b.href ? (
+              <Link
+                href={b.href}
+                scroll={false}
+                aria-current={b.active ? "true" : undefined}
+                aria-label={`${b.label}: ${b.display}${b.flag ? `, ${b.flag}` : ""}. Show the records behind it`}
+                className={cx("block rounded-lg px-2 py-1.5 hover:bg-tile", b.active && "bg-tile outline-2 outline-char")}
+              >
+                {inner}
+              </Link>
+            ) : (
+              <div className="px-2 py-1.5">{inner}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

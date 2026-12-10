@@ -437,7 +437,7 @@ roadmap reflects it.
 - Advice falls back to the checklist after 20 requests an hour from one business or address.
 
 ## Free without an account (after Phase 4)
-Status: **built, not committed, waiting for review.** Product owner, 9 Dec 2026: "No need to signup
+Status: **committed (`257be91`).** Product owner, 9 Dec 2026: "No need to signup
 keep everything free… Main thing for earning is Let SMB fix this part". Decisions P3-26 to P3-28;
 P3-2, P3-11, P3-12 and P4-2 updated.
 
@@ -469,18 +469,49 @@ P3-2, P3-11, P3-12 and P4-2 updated.
   then orders and lands back on the finding with its packages); Phase 4 20/20; Phase 1 34/34;
   Phase 2 19/19. No page a visitor sees says "Sign up".
 
-## Phase 5: Customer dashboard
-Status: not started
+## Phas## Phase 5: Customer dashboard
+Status: **approved and committed. Not verified with real sign-in.** Decisions
+P5-1 to P5-12. Migration `20261215000000_customer_dashboard.sql` is **not yet applied** to the live
+database.
 
-- [ ] Overview: health score, six tiles, next critical-path task, quick wins
-- [ ] Section: four KPIs, breakdown chart, recommended actions, procurements behind the numbers
-- [ ] Record: stage tracker, TCQS scores, scope, milestones, documents, primary action
-- [ ] Metric snapshots that store their source record ids
+- [x] Overview (`/dashboard`, now the customer's home and in the menu): business health score with
+      pillars (or the free audit offered), next on your critical path, six tiles (Cost, Time,
+      Quality, Satisfaction, Procurement pipeline, Risk & compliance), each one number and one flag,
+      quick wins with "Let SMB handle this"
+- [x] Section (`/dashboard/[section]`): four KPIs, a breakdown chart, recommended actions linked to
+      the finding or job, the procurements behind the numbers, tabs to the other sections. Every KPI
+      and every bar opens the exact records behind it (`?kpi=`)
+- [x] Record: the request page gains a Time, Cost, Quality and Satisfaction card and its pipeline
+      stage (Recommended → Planned → Quotes requested → Underway → Completed), alongside its scope,
+      milestones, documents and main action
+- [x] Metric snapshots that store their source record ids (`metric_snapshots`), replaced whenever
+      the figures behind them change, so a finished job or a supplier's update shows straight away
+- [x] Only real figures: nothing invented where we hold no data (P5-1 to P5-3)
 
-**Done when:** every tile number can be clicked through to exactly the records behind it, and
-finishing a job updates the numbers. **This is the gate for a pilot launch.**
+### Verified
+- `npm run check` (391 tests, including 19 new rules tests in `src/lib/dashboard/domain.test.ts`)
+  and `npm run build` pass. Database tests: 176 across 8 files, including
+  `supabase/tests/customer-dashboard.test.ts` (members and staff read the figures; other
+  businesses, suppliers and visitors don't; only members of a customer business save them, only
+  through the function; source ids checked; customers still can't read pricing tables or markup).
+- Phase 5 walk-through 13/13 in demo mode: the dashboard is in the menu; the overview shows six
+  tiles with no invented numbers; a tile opens its section; **every KPI and every bar in all six
+  sections lists exactly the records behind it** (counts equal the records listed, £ figures equal
+  the sum of the records' prices), before and after the changes below; a procurement opens as a
+  record with its stage and scores; **a supplier completing milestones, the customer accepting
+  and signing off updates the numbers** (sign-off flag, then Satisfaction 4.7 / 5, Quality
+  5.0 / 5, Time 100%, pipeline 1 completed, the job's record "Completed"); running the audit fills
+  in the health score, risk alerts (each opening its finding) and recommendations; another business
+  sees only its own records; suppliers are sent to their portal; no browser errors.
+- The Phase 1 (34/34), 2 (19/19), 3 (22/22), 4 (20/20) and SEO (19/19) walk-throughs still pass.
+- Checked by eye in light and dark mode.
 
-## Phase 6: AI concierge
+### Known behaviour
+- A customer who hasn't answered the front-door question is still asked it first; the dashboard
+  is their home after that.
+- Only the latest snapshot is kept, not a history of figures over time.
+
+e 6: AI concierge
 Status: not started
 
 - [ ] Conversational intake that asks only what matters

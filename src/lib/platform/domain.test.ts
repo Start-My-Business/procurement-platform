@@ -44,7 +44,7 @@ describe("front door", () => {
 
 describe("portals", () => {
   it("lands each organisation type in its own portal", () => {
-    expect(homeFor("customer", "trading")).toBe("/procurement");
+    expect(homeFor("customer", "trading")).toBe("/dashboard");
     expect(homeFor("supplier", null)).toBe("/supplier");
     expect(homeFor("smb", null)).toBe("/staff");
   });

@@ -58,7 +58,7 @@ export function comingSoonNote(start: unknown, live: Record<RouteModule, boolean
 
 // ---------- Portals ----------
 export const PORTAL_HOME: Record<OrgType, string> = {
-  customer: "/procurement", // becomes the customer dashboard in Phase 5
+  customer: "/dashboard",
   supplier: "/supplier",
   smb: "/staff",
   practice: "/join/accountant", // the accountant portal arrives in Phase 7
