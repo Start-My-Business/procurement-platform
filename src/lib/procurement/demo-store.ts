@@ -759,3 +759,6 @@ export const demoRequestOrg = (requestId: string) => store().requests.find((r) =
 export const demoRequestStatus = (requestId: string) => store().requests.find((r) => r.id === requestId)?.status ?? null;
 /** For the startup toolkit: a request's title, to show on the stage it was raised from. */
 export const demoRequestTitle = (requestId: string) => store().requests.find((r) => r.id === requestId)?.title ?? null;
+/** A business's jobs, for the referral totals (customer prices only; P7-3). */
+export const demoOrgJobs = (orgId: string) =>
+  store().requests.filter((r) => r.orgId === orgId).map((r) => ({ status: r.status, price: r.awardedPrice, awardedAt: r.awardedAt }));

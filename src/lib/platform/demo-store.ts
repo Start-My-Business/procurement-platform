@@ -21,6 +21,8 @@ function seed() {
     { id: "demo-org-2", name: "Northside Florist", type: "customer", stage: "new", createdAt: daysAgo(12) },
     { id: "demo-sup", name: "Pixel & Post", type: "supplier", stage: null, supplierId: "s5", createdAt: daysAgo(90) },
     { id: "demo-sup-2", name: "Kestrel Formations", type: "supplier", stage: null, supplierId: "s10", createdAt: daysAgo(120) },
+    { id: "demo-practice", name: "Ledger & Co (sample)", type: "practice", stage: null, createdAt: daysAgo(60) },
+    { id: "demo-practice-2", name: "Other & Co (sample)", type: "practice", stage: null, createdAt: daysAgo(90) },
     { id: "demo-smb", name: "Start My Business", type: "smb", stage: null, createdAt: daysAgo(365) },
   ];
   const personas: DemoPersona[] = [
@@ -28,6 +30,7 @@ function seed() {
     { id: "customer-2", label: "Second customer: Northside Florist", userId: "demo-user-2", email: "florist@example.com", orgId: "demo-org-2", role: "owner" },
     { id: "supplier", label: "Supplier: Pixel & Post", userId: "demo-supplier", email: "hello@pixelandpost.example", orgId: "demo-sup", role: "owner" },
     { id: "supplier-2", label: "Supplier: Kestrel Formations", userId: "demo-supplier-2", email: "hello@kestrelformations.example", orgId: "demo-sup-2", role: "owner" },
+    { id: "accountant", label: "Accountant: Ledger & Co", userId: "demo-accountant", email: "accountant@ledger.example", orgId: "demo-practice", role: "owner" },
     { id: "staff", label: "SMB staff", userId: "demo-staff", email: "staff@startmybusiness.com", orgId: "demo-smb", role: "member" },
   ];
   return { orgs, personas };
@@ -69,6 +72,26 @@ export function addDemoCustomer(p: { businessName: string; email: string }): Dem
   const org: DemoOrg = { id: `demo-cust-${n}`, name: p.businessName || "My business", type: "customer", stage: null, createdAt: new Date().toISOString() };
   demoState().orgs.push(org);
   const persona: DemoPersona = { id: `new-customer-${n}`, label: `New customer: ${org.name}`, userId: `demo-new-customer-${n}`, email: p.email, orgId: org.id, role: "owner" };
+  demoState().personas.push(persona);
+  return persona;
+}
+
+/** A practice added by SMB staff in demo mode (P7-5: live practices wait for B6 sign-off). */
+export function addDemoPractice(name: string): DemoOrg {
+  const org: DemoOrg = { id: `demo-practice-${crypto.randomUUID().slice(0, 8)}`, name, type: "practice", stage: null, createdAt: new Date().toISOString() };
+  demoState().orgs.push(org);
+  return org;
+}
+
+/** An invited accountant joining their practice in demo mode. The first to join owns it. */
+export function addDemoAccountant(p: { email: string; practiceId: string }): DemoPersona {
+  const org = demoOrg(p.practiceId);
+  if (org?.type !== "practice") throw new Error("Practice not found");
+  const existing = demoState().personas.find((x) => x.email === p.email && x.orgId === p.practiceId);
+  if (existing) return existing;
+  const n = demoState().personas.length + 1;
+  const owner = !demoState().personas.some((x) => x.orgId === p.practiceId);
+  const persona: DemoPersona = { id: `accountant-${n}`, label: `Accountant: ${org.name}`, userId: `demo-accountant-${n}`, email: p.email, orgId: org.id, role: owner ? "owner" : "member" };
   demoState().personas.push(persona);
   return persona;
 }

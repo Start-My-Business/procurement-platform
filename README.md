@@ -32,8 +32,8 @@ npm run dev
 Open http://localhost:3000. With no settings, the app runs in **demo mode**: there's no
 login, and sample data is kept in memory (it resets when you restart). A **"Viewing as"** bar at
 the top switches between two customers, two suppliers (a web studio and a company formation
-agent), SMB staff and a signed-out visitor, so you can try every portal. This is the quickest
-way to see the screens and work on the UI.
+agent), an accountant at a sample practice, SMB staff and a signed-out visitor, so you can
+try every portal. This is the quickest way to see the screens and work on the UI.
 
 In VS Code, install the recommended extensions when prompted. Then press **F5** to run the
 app with breakpoints in both server and browser code.
@@ -85,14 +85,21 @@ src/
     welcome/                  The same question for signed-in customers who haven't answered
     join/supplier/            Supplier sign-up (pending until staff approve); ?email= from an
                               invitation fills in the address
-    join/accountant/          "Coming soon" until the accountant portal (Phase 7)
+    join/accountant/          An accountant accepting SMB's invitation to their practice
+                              (?invite=); without one, what the portal is
+    practice/                 Accountant portal: overview, client book (ask for consent, run
+                              health checks, send results), clients/[id]/, import/ (CSV with a
+                              preview), referrals/
+    invite/[token]/           A client's own link from their accountant, no account needed:
+                              consent, results, join free; withdraw
     home/route.ts             Sends each signed-in person to their own portal
     supplier/                 Supplier portal: overview (with onboarding steps), quotes, jobs,
                               packages, fee and terms, compliance documents, Code of Conduct,
                               performance (KPI targets)
     staff/                    Staff console: supplier compliance (list, and [id]/ to verify,
-                              approve, suspend), customer monitoring, health audits, requests,
-                              packages, markup, event log, email outbox
+                              approve, suspend), customer monitoring, health audits, practices
+                              (add, invite accountants, referred revenue), requests, packages,
+                              markup, event log, email outbox
     files/terms/[id]/         Serves a supplier's terms PDF to people allowed to read it
     files/compliance/[id]/    Serves a compliance document to its supplier and to staff
     api/cron/compliance/      Daily expiry reminders and audit clean-up (needs CRON_SECRET)
@@ -160,6 +167,10 @@ src/
                               reports, tasks, "Let's fix this" services, upside range; unit tested
     concierge/repo.ts, run.ts One plan per business or visitor key; writing reports, claiming
     concierge/ai.ts           Claude's report and goal matching (template fallback)
+    practice/domain.ts        Accountant portal rules: reading the CSV, de-duplication, where a
+                              client is up to, who may be checked, ranking, referral totals
+    practice/repo.ts, run.ts  Practices, clients, consent links, health checks, referrals:
+                              Supabase and demo; the batch run and the Companies House match
     platform/domain.ts        Organisation types, the front-door answer, where each person lands
     platform/repo.ts          Customer profile, supplier entry, events, consents, staff lists
     email/                    Sending email: Resend, or a log-only outbox without a key
@@ -180,6 +191,9 @@ supabase/
   tests/customer-dashboard.test.ts The dashboard's figures: who reads and saves them, source ids
   tests/concierge.test.ts     The concierge plan: members and staff only, visitors by key,
                               claim on first order, 12-month clean-up
+  tests/accountant-portal.test.ts The accountant portal: the B6 switch, invitations, one practice
+                              per company, no health check without the client's own consent,
+                              withdrawal, joining, referred revenue
   tests/startup-toolkit.test.ts The startup roadmap: who starts, reads and changes it, and
                               linking only the business's own requests
   seed.sql                    Sample (placeholder) suppliers
@@ -202,6 +216,11 @@ supabase/
   change (quote, award, milestone, change request, sign-off) goes through a database function
   that checks who is acting and what state the request is in. Suppliers read their requests
   through `supplier_work()`, which returns their own prices only.
+- **No health check for a practice's client without the client's own consent.** The client
+  answers through their own link; `practice_save_audit` refuses unless their latest answer is
+  yes, and withdrawing deletes the check. Practices see referred revenue as totals only
+  (`practice_referrals`). On the live site, practices stay switched off until a database admin
+  sets `practice_settings.signed_off` after legal sign-off (`docs/DECISIONS.md` B6, P7-5).
 - **Only compliant suppliers get new work.** A database function (`supplier_eligible`) checks
   approval, tier, suspension, the Code of Conduct and every required document before a supplier
   can be invited, quote, be awarded or have a package ordered. Demo mode applies the same rule.
@@ -249,3 +268,5 @@ The build order is in `docs/BUILD_SPEC.md`; where it's up to is in `docs/PROGRES
 - **Emails to the other side** need `SUPABASE_SECRET_KEY` with a real Supabase project
   (`docs/DECISIONS.md`, P1-13). In demo mode they go to the staff outbox.
 - **Payments** (Stripe) for fixed-price services and memberships.
+- **Referral fees** for accountancy practices: referred revenue is tracked, but no fee is
+  worked out until it's agreed (`docs/DECISIONS.md` P7-4, B6).

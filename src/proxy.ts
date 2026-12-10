@@ -6,8 +6,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { env, isDemoMode } from "@/lib/env";
 
-// The health audit, startup toolkit and concierge work without an account (docs/DECISIONS.md P3-2, P3-26, P4-2, P6-2).
-const PUBLIC_PREFIXES = ["/login", "/auth", "/join", "/health-audit", "/toolkit", "/concierge"];
+// The health audit, startup toolkit and concierge work without an account (docs/DECISIONS.md P3-2, P3-26, P4-2, P6-2),
+// and so does a client's own invitation link from their accountant (P7-1).
+const PUBLIC_PREFIXES = ["/login", "/auth", "/join", "/invite", "/health-audit", "/toolkit", "/concierge"];
 const isPublic = (path: string) => path === "/" || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(p + "/"));
 
 // A signed-out visitor's audit key and roadmap: kept for 12 months after their last visit (P3-27).

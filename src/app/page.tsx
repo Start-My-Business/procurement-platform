@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PublicShell } from "@/components/public-shell";
 import { StageQuestion } from "@/components/stage-question";
-import { Badge, Notice } from "@/components/ui";
+import { Notice } from "@/components/ui";
 import { FRONT_DOOR_QUESTION } from "@/lib/platform/domain";
 
 export const metadata: Metadata = { title: { absolute: "Start My Business" } };
@@ -46,9 +46,9 @@ export default function FrontDoor(props: PageProps<"/">) {
           </Link>
           <Link href="/join/accountant" className="block rounded-xl border border-line px-4 py-3 hover:bg-tile">
             <span className="flex items-center gap-2 font-semibold">
-              I&apos;m an accountant <Badge>Coming soon</Badge>
+              I&apos;m an accountant
             </span>
-            <span className="block text-[13px] text-muted">For accountancy practices</span>
+            <span className="block text-[13px] text-muted">The portal for accountancy practices</span>
           </Link>
         </aside>
       </div>

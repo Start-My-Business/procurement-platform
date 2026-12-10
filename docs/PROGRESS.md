@@ -4,8 +4,8 @@ Where the build is up to. Each phase ends with: `npm run check` and `npm run bui
 rules have unit tests, new tables have RLS tests, the flow has been clicked through, and this
 file is updated. Then the phase stops for review. Open questions are in `docs/DECISIONS.md`.
 
-**Current status:** Phase 6 built, verified in demo mode and committed; stopped for review.
-Phases 0 to 5 are approved and committed. Nothing is **verified with real sign-in** yet (waiting for the Supabase project). (10 Dec 2026)
+**Current status:** Phase 7 built, verified in demo mode and committed; stopped for review.
+Phases 0 to 6 are approved and committed. Nothing is **verified with real sign-in** yet (waiting for the Supabase project). (10 Dec 2026)
 
 ## Before Phase 0 (already in the repo)
 - [x] Next.js 16 app with Supabase sign-in by emailed link, and demo mode
@@ -512,8 +512,7 @@ P5-1 to P5-12. Migration `20261215000000_customer_dashboard.sql` applied to the 
 - Only the latest snapshot is kept, not a history of figures over time.
 
 ## Phase 6: AI concierge
-Status: **built, verified in demo mode and committed; stopped for review. Not verified with real
-sign-in or Claude.** Decisions P6-1 to P6-11. Migration `20261216000000_concierge.sql` applied to
+Status: **approved and committed (`baa538e`). Not verified with real sign-in or Claude.** Decisions P6-1 to P6-11. Migration `20261216000000_concierge.sql` applied to
 the live database (10 Dec 2026).
 
 - [x] Conversational intake (`/concierge`), free with no account: one question at a time, with the
@@ -560,12 +559,71 @@ the live database (10 Dec 2026).
 - Fixed on the way: the audit's consent step now keeps the company name and website it was given.
 
 ## Phase 7: Accountant portal
-Status: not started
-
-- [ ] Client import; de-duplication against Companies House
-- [ ] Consent collection; batch audits for consenting clients only
-- [ ] Client invites with findings filled in
-- [ ] Referral attribution
+Status: **built, verified in demo mode and committed; stopped for review. Not verified with
+real sign-in or Companies House.** Decisions P7-1 to P7-11 and C24. Migration
+`20261217000000_accountant_portal.sql` is **not yet applied** to the live database. On the live
+site, practices stay switched off until B6 is signed off (P7-5).
 
 **Done when:** no audit runs for a client without a consent record, and referred revenue is
-attributed to the accountant.
+attributed to the accountant. **Both met** (see Verified).
+
+- [x] Practices and accountants: staff add a practice and invite its first accountant by email
+      (Staff console → Practices); more accountants by further invitations. The accountant accepts
+      at `/join/accountant?invite=…`, once, with that email only. No self sign-up (P7-10)
+- [x] Client import (`/practice/import`): a CSV file or pasted list from practice software, up to
+      500 rows. A preview before anything is saved: each number matched with Companies House
+      (labelled sample without a key), a number found from an exact name, duplicates in the file
+      and on the list skipped, bad numbers and emails flagged
+- [x] De-duplication across practices: one practice holds each company, the first to bring it in.
+      Others can list it, marked "With another practice" without saying which, and can't ask, check
+      or be credited (P7-2)
+- [x] Consent collection: "Ask for consent" emails each client a private link
+      (`/invite/[token]`, no account). The client reads exactly what they agree to, and says yes or
+      no; the wording is stored with their answer. Withdrawing from the same link deletes the check
+- [x] Batch health checks for consenting clients only: ten at a time, with each skipped client
+      counted and the reason given. The client book is ranked by health score, weakest first
+- [x] Client invites with findings filled in: "Send results" emails the score and the most serious
+      findings; the link shows the results and "Join Start My Business, free" (email and business
+      name). Joining moves the health check into their new business
+- [x] Referral attribution: what referred clients pay (customer price) for jobs awarded after
+      joining, in progress and completed, per client and in total (`/practice/referrals`) and per
+      practice for staff. No supplier prices, markup or individual jobs; no referral fees (P7-4)
+- [x] The B6 switch: `practice_settings.signed_off`, off; set only by a database admin (P7-5)
+
+### Verified (10 Dec 2026)
+- `npm run check` passes: 498 tests, including 19 new rules tests in
+  `src/lib/practice/domain.test.ts` (reading CSVs from practice software, de-duplication, each
+  step of a client, who may be checked, the batch split, ranking, referral totals) and 30
+  database tests in `supabase/tests/accountant-portal.test.ts`. `npm run build` passes.
+- **No health check without consent**, in the database: refused before the client answers, for an
+  accountant who tries to record consent themselves (directly or as their practice), for a client
+  with no company number, for another practice's client, and after withdrawal (which also deletes
+  the saved check). A final test confirms every check saved had a "yes" consent record at the time.
+- **Referred revenue**, in the database: the customer price of jobs after joining, in progress
+  (£1,650) and completed (£345.50) only, not cancelled, still quoting, before joining or another
+  business's jobs; only that practice and staff see it; a practice stops seeing a client's figures
+  if they withdraw; practices can't read jobs, quotes, prices or markup; customers still can't
+  read supplier prices or the markup.
+- Also in the database: nothing before the B6 switch; only staff add practices; invitations work
+  once, for their own email; one practice holds each company; a practice never sees another's
+  clients; a client reaches only their own record through their link; the link changes when
+  results are sent; the daily clean-up keeps client consents.
+- Phase 7 walk-through 25/25 in demo mode, without Companies House or Claude: staff add a practice
+  → the accountant accepts (wrong email refused, link works once) → other roles kept out → a CSV
+  with a duplicate, a company another practice holds, one already listed, a bad number and a bad
+  email → 5 imported, re-import adds nobody → **checks refused before consent** → consent asked →
+  one client agrees, one says no → **the batch checks only the one who agreed** and says why the
+  rest were skipped → results sent (old link stops working) → the client joins with just an email
+  and lands on their health audit → orders a £460 package → **£460 credited to the practice**,
+  and staff see £2,455 for the practice (with the sample client's £1,995) → another practice sees
+  none of it → the client withdraws: check deleted, no new one runs, figures hidden from the
+  practice → a client removed; no browser errors. Checked by eye in light and dark mode.
+- The Phase 1 (34/34), 2 (19/19), 3 (22/22), 4 (20/20), 5 (13/13), 6 (24/24) and SEO (19/19)
+  walk-throughs still pass.
+
+### Known behaviour
+- Joining from the results link finishes in the same browser (the link is remembered in a cookie
+  for a day), as with the free health audit.
+- Someone already signed in to SMB isn't credited through a client link (P7-9).
+- The staff Practices page lists accountants from their accepted invitations, because staff
+  can't read other people's profiles. Not yet tried against the live database.

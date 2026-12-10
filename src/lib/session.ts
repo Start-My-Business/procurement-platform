@@ -97,3 +97,4 @@ export async function requirePortal(type: OrgType): Promise<Session> {
 export const requireCustomer = () => requirePortal("customer");
 export const requireSupplier = () => requirePortal("supplier");
 export const requireStaff = () => requirePortal("smb");
+export const requirePractice = () => requirePortal("practice");

@@ -61,7 +61,7 @@ export const PORTAL_HOME: Record<OrgType, string> = {
   customer: "/dashboard",
   supplier: "/supplier",
   smb: "/staff",
-  practice: "/join/accountant", // the accountant portal arrives in Phase 7
+  practice: "/practice",
 };
 
 /** Where a signed-in person lands. Customers who haven't answered the question are asked first. */

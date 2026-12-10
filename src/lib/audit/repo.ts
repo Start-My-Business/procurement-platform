@@ -183,7 +183,8 @@ const toAudit = (r: Row, findings: Row[]): AuditRecord => ({
   findings: findings.map(toFinding),
 });
 
-const toPayload = (a: NewAudit) => ({
+/** What save_audit takes. Also used for a practice client's health check (src/lib/practice/repo.ts). */
+export const toPayload = (a: NewAudit) => ({
   company: a.company, website: a.website, websiteResult: a.websiteResult, sources: a.sources, checks: a.checks, scores: a.scores,
   overall: a.scores.overall, coverage: a.scores.coverage, summary: a.summary, summaryBy: a.summaryBy,
   findings: a.findings.map((f) => ({ ...f, sample: Boolean(f.sample) })),

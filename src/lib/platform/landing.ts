@@ -1,6 +1,7 @@
 import "server-only";
 import { claimVisitorAudit } from "@/lib/audit/claim";
 import { claimVisitorConcierge } from "@/lib/concierge/run";
+import { claimPracticeInvite } from "@/lib/practice/run";
 import type { Session } from "@/lib/session";
 import { claimVisitorJourney } from "@/lib/toolkit/visitor";
 import { homeFor, safeNext, startFor } from "./domain";
@@ -28,12 +29,15 @@ export async function landingFor(session: Session, next?: unknown): Promise<stri
     const profile = await repo.getCustomerProfile();
     // Anything made without an account comes with them (docs/DECISIONS.md P3-2, P3-28, P4-2, P6-2).
     // The concierge first: the audit claim forgets the browser key they share.
+    // A client joining through their accountant's link (P7-3): credited to the practice, with
+    // the health check the practice ran.
+    const referred = await claimPracticeInvite(session);
     const concierge = await claimVisitorConcierge(session);
-    const audit = await claimVisitorAudit(session);
+    const audit = (await claimVisitorAudit(session)) || Boolean(referred?.moved);
     const journey = await claimVisitorJourney(session);
     const held = await takeHeldStage();
     const told = concierge?.stage ? (concierge.stage === "new" ? "new" : "trading") : null;
-    if (!profile?.stage && (audit || journey || held || told)) await repo.setBusinessStage(held ?? (audit ? "trading" : journey ? "new" : told ?? "trading"));
+    if (!profile?.stage && (audit || referred || journey || held || told)) await repo.setBusinessStage(held ?? (audit || referred ? "trading" : journey ? "new" : told ?? "trading"));
     if (goTo) return goTo;
     if (audit) return "/health-audit/results";
     if (journey) return "/toolkit";

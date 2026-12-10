@@ -230,3 +230,56 @@ export function supplierReinstated(p: { to: string; link: string }): Email {
     text: lines("SMB has lifted your suspension. You can receive requests for quotes again.", "", `Your portal: ${p.link}`),
   };
 }
+
+// ---------- Accountant portal (Phase 7) ----------
+export function accountantInvite(p: { to: string; practice: string; link: string; days: number }): Email {
+  return {
+    tag: "accountant-invite",
+    to: p.to,
+    subject: `You're invited to the Start My Business accountant portal for ${p.practice}`,
+    text: lines(
+      `Start My Business has set up ${p.practice} in the accountant portal, and invited you to join.`,
+      "In the portal you can bring in your client list, ask clients to agree to a free health check, send them their results, and see the work they order through SMB.",
+      "",
+      `Accept the invitation: ${p.link}`,
+      `The link works for ${p.days} days, for this email address only.`
+    ),
+  };
+}
+
+export function clientConsentRequest(p: { to: string; contactName: string | null; client: string; practice: string; link: string }): Email {
+  return {
+    tag: "client-consent-request",
+    to: p.to,
+    subject: `${p.practice} would like to run a free health check on ${p.client}`,
+    text: lines(
+      p.contactName ? `Hello ${p.contactName},` : "Hello,",
+      "",
+      `${p.practice} works with Start My Business (SMB) and would like us to run a free health check on ${p.client}.`,
+      "We check public information, such as your Companies House record, and share the findings with your accountant.",
+      "",
+      "Nothing happens unless you agree. You don't need an account.",
+      "",
+      `Read what we'd check and give your answer: ${p.link}`
+    ),
+  };
+}
+
+export function clientResults(p: { to: string; contactName: string | null; client: string; practice: string; overall: number | null; findings: string[]; link: string }): Email {
+  return {
+    tag: "client-results",
+    to: p.to,
+    subject: `Your health check results for ${p.client}`,
+    text: lines(
+      p.contactName ? `Hello ${p.contactName},` : "Hello,",
+      "",
+      `${p.practice} has sent you the results of your free health check.`,
+      p.overall != null ? `Health score: ${p.overall} out of 100.` : null,
+      p.findings.length ? "" : null,
+      p.findings.length ? "What to look at first:" : null,
+      ...p.findings.map((f) => `- ${f}`),
+      "",
+      `See your full results, and join Start My Business free to act on them: ${p.link}`
+    ),
+  };
+}

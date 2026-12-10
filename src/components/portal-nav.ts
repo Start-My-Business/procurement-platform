@@ -77,8 +77,23 @@ export const STAFF_NAV: NavItem[] = [
       { label: "Standard packages", href: "/staff/packages" },
       { label: "Markup", href: "/staff/markup" },
       { label: "Health audits", href: "/staff/audits" },
+      { label: "Practices", href: "/staff/practices" },
       { label: "Event log", href: "/staff/events" },
       { label: "Email outbox", href: "/staff/outbox" },
+    ],
+  },
+];
+
+// The accountant portal (BUILD_SPEC Phase 7, Route 3 in docs/reference/platform-workflows.html).
+export const PRACTICE_NAV: NavItem[] = [
+  {
+    label: "Accountant portal",
+    href: "/practice",
+    children: [
+      { label: "Overview", href: "/practice" },
+      { label: "Client book", href: "/practice/clients" },
+      { label: "Import clients", href: "/practice/import" },
+      { label: "Referrals", href: "/practice/referrals" },
     ],
   },
 ];
