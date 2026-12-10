@@ -8,7 +8,7 @@ import { ActionError } from "@/lib/procurement/errors";
 import { altText } from "./ai";
 import { decryptSecret, SecretError } from "./crypto";
 import { fixableIssues, fixBudget } from "./domain";
-import type { AuditRecord, BusinessAuditRepo, WebsiteFix } from "./repo";
+import type { AuditRecord, AuditRepo, WebsiteFix } from "./repo";
 import { analyseSeoPage } from "./seo";
 import { guardedFetch } from "./website";
 import { applyTargets, cleanAlt, findImage, planAltFix, sameImage, sameSite, undoTargets, WpError, type WpCreds, type WpTarget } from "./wordpress";
@@ -17,7 +17,7 @@ import { applyTargets, cleanAlt, findImage, planAltFix, sameImage, sameSite, und
 export const canConnectWebsites = () => isDemoMode || Boolean(env.connectorSecretKey);
 
 /** What the owner can fix on this audit, and how much of the allowance is used. */
-export async function fixPlan(repo: BusinessAuditRepo, a: AuditRecord) {
+export async function fixPlan(repo: AuditRepo, a: AuditRecord) {
   const seo = a.websiteResult?.seo ?? null;
   const [share, fixes, connection] = await Promise.all([repo.fixShare(), repo.fixes(a.id), repo.websiteConnection()]);
   const total = seo?.issues.length ?? 0;
@@ -28,7 +28,7 @@ export async function fixPlan(repo: BusinessAuditRepo, a: AuditRecord) {
   return { seo, share, total, budget, candidates, fixes, applied, connection, matches };
 }
 
-async function creds(repo: BusinessAuditRepo): Promise<WpCreds> {
+async function creds(repo: AuditRepo): Promise<WpCreds> {
   const [c, box] = await Promise.all([repo.websiteConnection(), repo.connectionSecret()]);
   if (!c || !box) throw new ActionError("Connect your WordPress site first.");
   try {
@@ -40,7 +40,7 @@ async function creds(repo: BusinessAuditRepo): Promise<WpCreds> {
 }
 
 /** Suggest alt text for each image within the allowance that doesn't have a suggestion yet. */
-export async function suggestFixes(repo: BusinessAuditRepo, a: AuditRecord): Promise<number> {
+export async function suggestFixes(repo: AuditRepo, a: AuditRecord): Promise<number> {
   const p = await fixPlan(repo, a);
   if (!p.connection) throw new ActionError("Connect your WordPress site first.");
   if (!p.matches) throw new ActionError("The connected site isn’t the website in this audit.");
@@ -73,7 +73,7 @@ async function liveCheck(pageUrl: string, imageUrl: string): Promise<boolean | n
 export type ApplyResult = { applied: number; failed: number };
 
 /** Apply the fixes the owner ticked, with the text they approved. Each one all-or-nothing. */
-export async function applyFixes(repo: BusinessAuditRepo, a: AuditRecord, approved: { id: string; text: string }[]): Promise<ApplyResult> {
+export async function applyFixes(repo: AuditRepo, a: AuditRecord, approved: { id: string; text: string }[]): Promise<ApplyResult> {
   const p = await fixPlan(repo, a);
   if (!p.connection) throw new ActionError("Connect your WordPress site first.");
   if (!p.matches) throw new ActionError("The connected site isn’t the website in this audit.");
@@ -116,7 +116,7 @@ export async function applyFixes(repo: BusinessAuditRepo, a: AuditRecord, approv
 }
 
 /** Put back what a fix changed. Anything edited since in WordPress is left alone. */
-export async function undoFix(repo: BusinessAuditRepo, a: AuditRecord, fixId: string): Promise<{ skipped: number }> {
+export async function undoFix(repo: AuditRepo, a: AuditRecord, fixId: string): Promise<{ skipped: number }> {
   const fix = (await repo.fixes(a.id)).find((f) => f.id === fixId);
   if (!fix || fix.status !== "applied") throw new ActionError("That fix isn’t applied.");
   let skipped = 0;

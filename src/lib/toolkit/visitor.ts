@@ -1,13 +1,15 @@
 import "server-only";
 // Whose roadmap this is: a signed-in business (saved to the account), or a signed-out visitor
-// (kept in an httpOnly cookie until they sign up, then claimed: docs/DECISIONS.md P4-2).
+// (kept in an httpOnly cookie for 12 months after their last visit, renewed by src/proxy.ts; brought
+// into the business when they first order through SMB: docs/DECISIONS.md P4-2, P3-28).
 import { cookies } from "next/headers";
+import { VISITOR_AUDIT_DAYS } from "@/lib/audit/domain";
 import { getSession, type Session } from "@/lib/session";
 import { getJourneyRepo, JourneySchema, type Journey } from "./repo";
 import type { RoadmapLink } from "./domain";
 
 export const ROADMAP_COOKIE = "smb_roadmap";
-const MAX_AGE = 60 * 60 * 24 * 90;
+const MAX_AGE = 60 * 60 * 24 * VISITOR_AUDIT_DAYS;
 
 async function readCookie(): Promise<Journey | null> {
   const raw = (await cookies()).get(ROADMAP_COOKIE)?.value;

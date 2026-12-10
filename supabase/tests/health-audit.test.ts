@@ -159,9 +159,9 @@ describe("signed-out visitors", () => {
     expect(JSON.stringify(rows)).not.toContain(VKEY);
     expect(rows[0].visitor_key_hash).toMatch(/^[0-9a-f]{64}$/);
   });
-  it("expires after 30 days (placeholder)", async () => {
+  it("are kept 12 months from the last visit (placeholder)", async () => {
     const [{ days }] = await admin<{ days: number }>("select round(extract(epoch from expires_at - created_at) / 86400) as days from health_checks where id = $1", [ids.visitorAudit]);
-    expect(Number(days)).toBe(30);
+    expect(Number(days)).toBe(365);
   });
   it("are limited in how many audits they can run", async () => {
     await as("anon", "select public.visitor_record_consent($1, true, 'Your data, your choice', 'v1')", [VKEY2]);

@@ -5,17 +5,17 @@ import { Suspense } from "react";
 import { Notice, PageHeader, Skeleton } from "@/components/ui";
 import { getAuditRepo } from "@/lib/audit/repo";
 import { isAiEnabled } from "@/lib/env";
-import { getSession } from "@/lib/session";
-import { SIGN_UP } from "../../_components";
+import { auditViewer } from "@/lib/audit/visitor";
 import { AccountsEditor } from "../editors";
 
 export const metadata: Metadata = { title: "Add your accounts" };
 
 async function Accounts() {
-  const session = await getSession();
-  if (!session) redirect(SIGN_UP);
-  if (session.orgType !== "customer") return <Notice>The health audit is for customer businesses.</Notice>;
-  if (!(await (await getAuditRepo({ kind: "business", session })).consent())?.granted) redirect("/health-audit/consent");
+  const { session, owner } = await auditViewer();
+  if (session && !owner) return <Notice>The health audit is for customer businesses.</Notice>;
+  if (!owner) redirect("/health-audit/consent");
+  const repo = await getAuditRepo(owner);
+  if (!(await repo.consent())?.granted) redirect("/health-audit/consent");
   return <AccountsEditor aiEnabled={isAiEnabled} />;
 }
 

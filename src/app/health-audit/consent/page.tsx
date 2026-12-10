@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { ButtonLink, Card, Notice, PageHeader, Skeleton } from "@/components/ui";
-import { AUDIT_CONSENT } from "@/content/audit-consent-v1";
+import { AUDIT_CONSENT } from "@/content/audit-consent-v2";
 import { getAuditRepo } from "@/lib/audit/repo";
 import { auditViewer } from "@/lib/audit/visitor";
+import { orderDetailsHref } from "@/lib/platform/domain";
 import { formatDate } from "@/lib/procurement/domain";
 import { consentAction } from "../actions";
 
@@ -15,7 +16,7 @@ async function Consent({ searchParams }: { searchParams: PageProps<"/health-audi
   const { session, owner } = await auditViewer();
   if (session && !owner) return <Notice>The health audit is for customer businesses. Switch to your business account to run one.</Notice>;
   const current = owner ? await (await getAuditRepo(owner)).consent() : null;
-  const procurement = session ? "/procurement/new" : "/login?start=trading&next=/procurement/new";
+  const procurement = session ? "/procurement/new" : orderDetailsHref("/procurement/new");
 
   return (
     <div className="space-y-5">

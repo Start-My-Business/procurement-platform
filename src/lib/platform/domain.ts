@@ -151,3 +151,10 @@ export function describeEvent(e: Pick<EventEntry, "entityType" | "action" | "bef
 /** "7 Dec 2026, 14:05" in UK time. */
 export const formatDateTime = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+
+// ---------- Ordering without an account (docs/DECISIONS.md P3-28) ----------
+/**
+ * Everything free works without an account. Ordering through SMB ("Let SMB handle this", Order,
+ * Get a quote) asks only where to send updates about the job, then comes back to `next`.
+ */
+export const orderDetailsHref = (next: string) => `/login?order=1&next=${encodeURIComponent(safeNext(next, "/home"))}`;

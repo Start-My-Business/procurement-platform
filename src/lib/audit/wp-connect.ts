@@ -8,11 +8,10 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { env, isDemoMode } from "@/lib/env";
 import { ActionError } from "@/lib/procurement/errors";
-import type { Session } from "@/lib/session";
 import { encryptSecret } from "./crypto";
 import { RATE_LIMITS } from "./domain";
 import { canConnectWebsites } from "./fixes";
-import type { BusinessAuditRepo } from "./repo";
+import type { AuditRepo } from "./repo";
 import { WebsiteError } from "./website";
 import { discoverApi, normaliseSite, sameSite, verifyWp, WpError } from "./wordpress";
 
@@ -20,7 +19,7 @@ export const CALLBACK_PATH = "/health-audit/deepen/website/callback";
 const COOKIE = "smb_wp_auth";
 
 /** The site from the business's latest audit, as an HTTPS address. */
-export async function auditedSite(repo: BusinessAuditRepo): Promise<string> {
+export async function auditedSite(repo: AuditRepo): Promise<string> {
   if (!canConnectWebsites()) throw new ActionError("Connecting a website isn’t turned on yet. SMB staff need to set CONNECTOR_SECRET_KEY.");
   if (!(await repo.consent())?.granted) throw new ActionError("Agree to the data notice before connecting your website.");
   const latest = await repo.latest();
@@ -39,11 +38,11 @@ const why = (e: unknown): never => {
 };
 
 /** Check the login with WordPress and save it, encrypted. Returns the WordPress user's name. */
-export async function saveConnection(repo: BusinessAuditRepo, session: Session, c: { site: string; api?: string; username: string; password: string }): Promise<string> {
+export async function saveConnection(repo: AuditRepo, c: { site: string; api?: string; username: string; password: string }): Promise<string> {
   const site = await auditedSite(repo);
   if (!sameSite(c.site, site)) throw new ActionError(`Connect the website from your audit (${new URL(site).hostname}).`);
   // Each attempt sends a password to a website: limit them, so nobody can use us to guess one.
-  const subject = createHash("sha256").update(`wp-connect:${session.orgId}`).digest("hex");
+  const subject = createHash("sha256").update(`wp-connect:${repo.ownerTag}`).digest("hex");
   if (!(await repo.rateLimit("wp_connect", subject, RATE_LIMITS.wpConnect, 3600))) throw new ActionError("Too many attempts. Try again in an hour.");
   if (isDemoMode) {
     const wpUser = `${c.username} (demo)`;
@@ -61,7 +60,8 @@ export async function saveConnection(repo: BusinessAuditRepo, session: Session, 
 }
 
 // ---------- the one-click flow's state ----------
-type Pending = { state: string; org: string; site: string; api: string; popup: boolean };
+/** owner: the repo's ownerTag (a business or a visitor), so only whoever started it can finish it. */
+type Pending = { state: string; owner: string; site: string; api: string; popup: boolean };
 
 /** Remember who started a one-click connection, for 15 minutes, in an httpOnly cookie. */
 export async function rememberPending(p: Omit<Pending, "state">, secure: boolean): Promise<string> {
@@ -73,7 +73,7 @@ export async function rememberPending(p: Omit<Pending, "state">, secure: boolean
 }
 
 /** The pending connection, if this answer matches it. Always forgets it: each state works once. */
-export async function takePending(state: string | null, org: string): Promise<Pending | null> {
+export async function takePending(state: string | null, owner: string): Promise<Pending | null> {
   const jar = await cookies();
   const raw = jar.get(COOKIE)?.value;
   jar.delete({ name: COOKIE, path: CALLBACK_PATH });
@@ -82,7 +82,7 @@ export async function takePending(state: string | null, org: string): Promise<Pe
     const p = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Pending;
     const a = Buffer.from(p.state);
     const b = Buffer.from(state);
-    return a.length === b.length && timingSafeEqual(a, b) && p.org === org ? p : null;
+    return a.length === b.length && timingSafeEqual(a, b) && p.owner === owner ? p : null;
   } catch {
     return null;
   }

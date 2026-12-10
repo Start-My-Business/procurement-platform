@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { isDemoMode } from "@/lib/env";
 import { ActionError } from "@/lib/procurement/errors";
 import type { Session } from "@/lib/session";
@@ -74,6 +75,8 @@ export type FixPatch = Partial<Pick<WebsiteFix, "appliedText" | "status" | "targ
 export type Owner = { kind: "business"; session: Session } | { kind: "visitor"; key: string };
 
 export interface AuditRepo {
+  /** Who this is, for limits and one-time codes: "org:<id>" or "visitor:<key hash>". Never the key itself. */
+  readonly ownerTag: string;
   consent(): Promise<ConsentState>;
   recordConsent(granted: boolean, wording: string, version: string): Promise<void>;
   latest(): Promise<AuditRecord | null>;
@@ -82,17 +85,12 @@ export interface AuditRepo {
   save(a: NewAudit): Promise<string>;
   /** False when over the limit. */
   rateLimit(bucket: string, subjectHash: string, max: number, windowSecs: number): Promise<boolean>;
-}
-/** Only for a signed-in business. */
-export interface BusinessAuditRepo extends AuditRepo {
-  setFindingStatus(findingId: string, status: FindingStatus): Promise<void>;
-  linkRequest(findingId: string, requestId: string): Promise<void>;
-  finding(findingId: string): Promise<(Finding & { auditId: string; sample: boolean }) | null>;
+  /** Free without an account (P3-26): marking findings, deepening the audit, and SEO fixes. */
+  setFindingStatus(findingId: string, status: Exclude<FindingStatus, "in_progress">): Promise<void>;
   evidence(): Promise<Evidence[]>;
+  /** Visitors' files are never kept: only what was read from them. */
   addEvidence(e: NewEvidence): Promise<void>;
   removeEvidence(id: string): Promise<void>;
-  /** Move a visitor's audit into this business. Returns how many were moved. */
-  claim(visitorKey: string): Promise<number>;
   websiteConnection(): Promise<WebsiteConnection | null>;
   connectWebsite(c: Omit<WebsiteConnection, "id" | "createdAt">, ciphertext: string): Promise<void>;
   /** The encrypted password (demo mode: none is kept). */
@@ -103,6 +101,13 @@ export interface BusinessAuditRepo extends AuditRepo {
   updateFix(id: string, patch: FixPatch): Promise<void>;
   /** The share of SEO issues the connector may fix (staff setting). */
   fixShare(): Promise<number>;
+}
+/** Only for a signed-in business: what needs an order or an account. */
+export interface BusinessAuditRepo extends AuditRepo {
+  linkRequest(findingId: string, requestId: string): Promise<void>;
+  finding(findingId: string): Promise<(Finding & { auditId: string; sample: boolean }) | null>;
+  /** Move a visitor's audit, evidence, website connection and fixes into this business. Returns how many audits moved. */
+  claim(visitorKey: string): Promise<number>;
 }
 export type StaffAuditRow = AuditSummary & { orgId: string; orgName: string; open: number; inProgress: number; done: number; high: number };
 export interface StaffAuditRepo {
@@ -193,6 +198,7 @@ async function supabaseVisitor(key: string): Promise<AuditRepo> {
     return r ? toAudit(r, r.findings) : null;
   };
   return {
+    ownerTag: `visitor:${createHash("sha256").update(key).digest("hex")}`,
     async consent() {
       const c = check(await db.rpc("visitor_consent", { vkey: key })) as { granted: boolean; at: string } | null;
       return c ?? null;
@@ -210,8 +216,56 @@ async function supabaseVisitor(key: string): Promise<AuditRepo> {
       return check(await db.rpc("visitor_save_audit", { vkey: key, p: toPayload(a) })) as string;
     },
     rateLimit: (bucket, subject, max, windowSecs) => supabaseRateLimit(bucket, subject, max, windowSecs),
+    async setFindingStatus(id, status) {
+      check(await db.rpc("visitor_set_finding_status", { vkey: key, finding: id, st: status }));
+    },
+    async evidence() {
+      return ((check(await db.rpc("visitor_evidence", { vkey: key })) as Row[]) ?? []).map(toEvidence);
+    },
+    async addEvidence(e) {
+      check(await db.rpc("visitor_add_evidence", { vkey: key, k: e.kind, d: e.data, src: e.source }));
+    },
+    async removeEvidence(id) {
+      check(await db.rpc("visitor_remove_evidence", { vkey: key, evidence: id }));
+    },
+    async websiteConnection() {
+      const r = check(await db.rpc("visitor_website_connection", { vkey: key })) as Row | null;
+      return r ? toConnection(r) : null;
+    },
+    async connectWebsite(c, ciphertext) {
+      check(await db.rpc("visitor_connect_website", { vkey: key, site: c.siteUrl, api: c.apiUrl, uname: c.username, wpuser: c.wpUser, box: ciphertext }));
+    },
+    async connectionSecret() {
+      return (check(await db.rpc("visitor_connection_secret", { vkey: key })) as string | null) ?? null;
+    },
+    async disconnectWebsite() {
+      check(await db.rpc("visitor_disconnect_website", { vkey: key }));
+    },
+    async fixes(auditId) {
+      return ((check(await db.rpc("visitor_fixes", { vkey: key, audit: auditId })) as Row[]) ?? []).map(toFix);
+    },
+    async suggestFixes(auditId, list) {
+      if (!list.length) return;
+      check(await db.rpc("visitor_suggest_fixes", { vkey: key, audit: auditId, fixes: list.map((f) => ({ page_url: f.pageUrl, image_url: f.imageUrl, suggested: f.suggested, suggested_by: f.suggestedBy })) }));
+    },
+    async updateFix(id, p) {
+      check(await db.rpc("visitor_update_fix", { vkey: key, fix: id, p: fixPatchRow(p) }));
+    },
+    fixShare: supabaseFixShare,
   };
 }
+
+const toEvidence = (r: Row): Evidence => ({ id: r.id as string, kind: r.kind as EvidenceKind, data: r.data as Record<string, unknown>, source: r.source as Evidence["source"], fileName: (r.file_name as string) ?? null, createdAt: r.created_at as string });
+const toConnection = (r: Row): WebsiteConnection => ({ id: r.id as string, siteUrl: r.site_url as string, apiUrl: r.api_url as string, username: r.username as string, wpUser: (r.wp_user as string) ?? null, createdAt: r.created_at as string });
+const fixPatchRow = (p: FixPatch) => ({
+  ...(p.appliedText !== undefined && { applied_text: p.appliedText }),
+  ...(p.status !== undefined && { status: p.status }),
+  ...(p.targets !== undefined && { targets: p.targets }),
+  ...(p.error !== undefined && { error: p.error }),
+  ...(p.liveChecked !== undefined && { live_checked: p.liveChecked }),
+  ...(p.appliedAt !== undefined && { applied_at: p.appliedAt }),
+  ...(p.undoneAt !== undefined && { undone_at: p.undoneAt }),
+});
 
 async function supabaseRateLimit(bucket: string, subject: string, max: number, windowSecs: number) {
   const db = await createClient();
@@ -227,6 +281,7 @@ async function supabaseBusiness(session: Session): Promise<BusinessAuditRepo> {
     return toAudit(r, f as Row[]);
   };
   return {
+    ownerTag: `org:${org}`,
     async consent() {
       const r = check(await db.from("consent_records").select("granted, recorded_at").eq("org_id", org).eq("kind", "gdpr_audit").order("recorded_at", { ascending: false }).limit(1).maybeSingle());
       return r ? { granted: r.granted as boolean, at: r.recorded_at as string } : null;
@@ -260,7 +315,7 @@ async function supabaseBusiness(session: Session): Promise<BusinessAuditRepo> {
     },
     async evidence() {
       const rows = check(await db.from("audit_evidence").select("id, kind, data, source, file_name, created_at").eq("org_id", org).order("created_at", { ascending: false })) ?? [];
-      return (rows as Row[]).map((r) => ({ id: r.id as string, kind: r.kind as EvidenceKind, data: r.data as Record<string, unknown>, source: r.source as Evidence["source"], fileName: (r.file_name as string) ?? null, createdAt: r.created_at as string }));
+      return (rows as Row[]).map(toEvidence);
     },
     async addEvidence(e) {
       let path: string | null = null;
@@ -279,7 +334,7 @@ async function supabaseBusiness(session: Session): Promise<BusinessAuditRepo> {
     },
     async websiteConnection() {
       const r = check(await db.from("website_connections").select("id, site_url, api_url, username, wp_user, created_at").eq("org_id", org).maybeSingle()) as Row | null;
-      return r ? { id: r.id as string, siteUrl: r.site_url as string, apiUrl: r.api_url as string, username: r.username as string, wpUser: (r.wp_user as string) ?? null, createdAt: r.created_at as string } : null;
+      return r ? toConnection(r) : null;
     },
     async connectWebsite(c, ciphertext) {
       check(await db.from("website_connections").delete().eq("org_id", org));
@@ -305,15 +360,7 @@ async function supabaseBusiness(session: Session): Promise<BusinessAuditRepo> {
       ));
     },
     async updateFix(id, p) {
-      check(await db.from("website_fixes").update({
-        ...(p.appliedText !== undefined && { applied_text: p.appliedText }),
-        ...(p.status !== undefined && { status: p.status }),
-        ...(p.targets !== undefined && { targets: p.targets }),
-        ...(p.error !== undefined && { error: p.error }),
-        ...(p.liveChecked !== undefined && { live_checked: p.liveChecked }),
-        ...(p.appliedAt !== undefined && { applied_at: p.appliedAt, applied_by: p.appliedAt ? session.userId : null }),
-        ...(p.undoneAt !== undefined && { undone_at: p.undoneAt }),
-      }).eq("id", id).eq("org_id", org));
+      check(await db.from("website_fixes").update({ ...fixPatchRow(p), ...(p.appliedAt !== undefined && { applied_by: p.appliedAt ? session.userId : null }) }).eq("id", id).eq("org_id", org));
     },
     fixShare: supabaseFixShare,
   };

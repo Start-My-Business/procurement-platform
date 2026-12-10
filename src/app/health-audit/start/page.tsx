@@ -32,7 +32,7 @@ async function Search({ searchParams }: { searchParams: PageProps<"/health-audit
   let error: string | null = null;
   if (q) {
     if (owner?.kind === "visitor" && !(await repo.rateLimit("lookup", await callerHash(), RATE_LIMITS.lookup, 3600))) {
-      error = "You’ve searched a lot from here. Try again in an hour, or sign up to keep going.";
+      error = "You’ve searched a lot from here. Try again in an hour.";
     } else {
       try {
         hits = await searchCompanies(q);

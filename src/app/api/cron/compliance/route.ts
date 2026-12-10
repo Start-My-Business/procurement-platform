@@ -1,6 +1,6 @@
 // The daily compliance run: expiry reminders at 60, 30 and 14 days, and the expiry notice (the
 // supplier drops out of matching on its own, because matching checks expiry dates every time).
-// Also deletes signed-out health audits past their 30 days (docs/DECISIONS.md, P3-2).
+// Also deletes the data of signed-out visitors not seen for 12 months (docs/DECISIONS.md, P3-27).
 // Call it once a day with "Authorization: Bearer <CRON_SECRET>".
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";

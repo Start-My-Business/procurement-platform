@@ -8,8 +8,7 @@ import { fixPlan } from "@/lib/audit/fixes";
 import { getAuditRepo, type WebsiteFix } from "@/lib/audit/repo";
 import { isDemoMode } from "@/lib/env";
 import { formatDate } from "@/lib/procurement/domain";
-import { getSession } from "@/lib/session";
-import { SIGN_UP } from "../../../_components";
+import { auditViewer } from "@/lib/audit/visitor";
 import { applyFixesAction, suggestFixesAction, undoFixAction } from "../../../actions";
 
 export const metadata: Metadata = { title: "SEO fixes" };
@@ -82,10 +81,10 @@ function Applied({ f, auditId }: { f: WebsiteFix; auditId: string }) {
 
 async function Fixes({ params, searchParams }: { params: PageProps<"/health-audit/results/[id]/fixes">["params"]; searchParams: PageProps<"/health-audit/results/[id]/fixes">["searchParams"] }) {
   const [{ id }, { done }] = await Promise.all([params, searchParams]);
-  const session = await getSession();
-  if (!session) redirect(SIGN_UP);
-  if (session.orgType !== "customer") return <Notice>The health audit is for customer businesses.</Notice>;
-  const repo = await getAuditRepo({ kind: "business", session });
+  const { session, owner } = await auditViewer();
+  if (session && !owner) return <Notice>The health audit is for customer businesses.</Notice>;
+  if (!owner) redirect("/health-audit/consent");
+  const repo = await getAuditRepo(owner);
   const a = await repo.get(id);
   if (!a) notFound();
   const p = await fixPlan(repo, a);

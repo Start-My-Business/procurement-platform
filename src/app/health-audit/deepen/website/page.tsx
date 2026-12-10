@@ -8,8 +8,7 @@ import { canConnectWebsites } from "@/lib/audit/fixes";
 import { getAuditRepo } from "@/lib/audit/repo";
 import { isDemoMode } from "@/lib/env";
 import { formatDate } from "@/lib/procurement/domain";
-import { getSession } from "@/lib/session";
-import { SIGN_UP } from "../../_components";
+import { auditViewer } from "@/lib/audit/visitor";
 import { connectWebsiteAction, disconnectWebsiteAction } from "../../actions";
 import { OneClickConnect } from "./one-click";
 
@@ -17,10 +16,10 @@ export const metadata: Metadata = { title: "Connect your WordPress site" };
 
 async function Website({ searchParams }: { searchParams: PageProps<"/health-audit/deepen/website">["searchParams"] }) {
   const { done, why } = await searchParams;
-  const session = await getSession();
-  if (!session) redirect(SIGN_UP);
-  if (session.orgType !== "customer") return <Notice>The health audit is for customer businesses.</Notice>;
-  const repo = await getAuditRepo({ kind: "business", session });
+  const { session, owner } = await auditViewer();
+  if (session && !owner) return <Notice>The health audit is for customer businesses.</Notice>;
+  if (!owner) redirect("/health-audit/consent");
+  const repo = await getAuditRepo(owner);
   if (!(await repo.consent())?.granted) redirect("/health-audit/consent");
   const [conn, latest] = await Promise.all([repo.websiteConnection(), repo.latest()]);
 

@@ -368,7 +368,7 @@ blocks the audit but still allows procurement.
 - Not yet checked: approving on a real WordPress site, which needs SMB served over HTTPS.
 
 ## Phase 4: Startup route
-Status: **built and committed, waiting for review. Not verified with real sign-in.** Decisions
+Status: **committed (`d5bcd1f`). Not verified with real sign-in.** Decisions
 P4-1 to P4-10 and conflicts C22 and C23 are in `docs/DECISIONS.md`. Migration:
 `supabase/migrations/20261213000000_startup_toolkit.sql` (not yet applied anywhere).
 
@@ -431,10 +431,43 @@ roadmap reflects it.
 
 ### Known behaviour
 - A visitor's roadmap lives in one browser; clearing cookies or switching device loses it until
-  they sign up.
+  they order something.
 - Signing in through an emailed link that goes straight to another page saves the roadmap the
   next time the toolkit is opened.
 - Advice falls back to the checklist after 20 requests an hour from one business or address.
+
+## Free without an account (after Phase 4)
+Status: **built, not committed, waiting for review.** Product owner, 9 Dec 2026: "No need to signup
+keep everything free… Main thing for earning is Let SMB fix this part". Decisions P3-26 to P3-28;
+P3-2, P3-11, P3-12 and P4-2 updated.
+
+- [x] No sign-up prompts anywhere: the audit, findings (done, dismiss, reopen), deepening (accounts,
+      contracts, sample connections), connecting WordPress (one click or password), the free SEO
+      fixes and the toolkit all work signed out
+- [x] Kept on our server against the browser's random key (httpOnly cookie, only its hash stored),
+      12 months after the last visit (placeholder); each visit renews it; the daily run deletes the
+      rest
+- [x] "Let SMB handle this", Order and Get a quote ask only for an email and business name ("Where
+      should we send updates about this job?") and come back to the same page
+- [x] Ordering moves the visitor's audit, evidence, website connection (unless the business has one),
+      encrypted password, fixes and roadmap into the business
+- [x] Consent notice v2 (`audit-2.0`) says how long it's kept and that the website login is stored
+      encrypted
+- [x] Migration `20261214000000_free_without_account.sql` with RLS, tested in PGlite
+      (`supabase/tests/free-without-account.test.ts`)
+
+### Verified
+- `npm run check` (362 tests) and `npm run build` pass.
+- Database tests: visitors reach evidence, connections, passwords and fixes only with their own key;
+  nothing before consent; no files kept for visitors; only status and outcome of a fix can change;
+  the table of visitor keys is readable by nobody; opening an audit renews it to 365 days;
+  withdrawing deletes it all; ordering moves it all and keeps a business's own connection; the
+  clean-up deletes only visitors not seen for 12 months.
+- Walk-throughs in demo mode: SEO 19/19 (a visitor connects WordPress, makes and undoes fixes,
+  then "Let SMB handle this" asks only for an email and business name and the fixes and connection
+  come across); Phase 3 22/22 (a visitor dismisses and reopens a finding, types their accounts,
+  then orders and lands back on the finding with its packages); Phase 4 20/20; Phase 1 34/34;
+  Phase 2 19/19. No page a visitor sees says "Sign up".
 
 ## Phase 5: Customer dashboard
 Status: not started

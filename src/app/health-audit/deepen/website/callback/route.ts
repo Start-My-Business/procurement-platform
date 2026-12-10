@@ -1,12 +1,13 @@
 // Where WordPress's "Authorise application" screen sends the owner back (docs/DECISIONS.md P3-25).
 // WordPress adds site_url, user_login and password to the address on approval, or success=false
-// on rejection. We accept the answer only with the one-time state this business started, for the
+// on rejection. We accept the answer only with the one-time state this owner (a business, or a
+// visitor without an account) started, for the
 // audited site, and check the login with WordPress before saving it, encrypted.
 import type { NextRequest } from "next/server";
 import { getAuditRepo } from "@/lib/audit/repo";
 import { saveConnection, takePending } from "@/lib/audit/wp-connect";
 import { ActionError } from "@/lib/procurement/errors";
-import { getSession } from "@/lib/session";
+import { auditViewer } from "@/lib/audit/visitor";
 
 type Outcome = { done: "connected" | "rejected" | "failed"; why?: string };
 
@@ -33,11 +34,12 @@ function finish(req: NextRequest, popup: boolean, o: Outcome): Response {
 
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
-  const session = await getSession();
-  if (!session || session.orgType !== "customer") {
-    return new Response(null, { status: 303, headers: { ...NO_STORE, Location: new URL("/login", req.nextUrl.origin).toString() } });
+  const { owner } = await auditViewer();
+  if (!owner) {
+    return new Response(null, { status: 303, headers: { ...NO_STORE, Location: new URL("/health-audit", req.nextUrl.origin).toString() } });
   }
-  const pending = await takePending(q.get("state"), session.orgId);
+  const repo = await getAuditRepo(owner);
+  const pending = await takePending(q.get("state"), repo.ownerTag);
   if (!pending) return finish(req, false, { done: "failed", why: "That connection request has expired or wasn’t started here. Try again." });
   if (q.get("rejected") || q.get("success") === "false") return finish(req, pending.popup, { done: "rejected" });
 
@@ -48,11 +50,10 @@ export async function GET(req: NextRequest) {
     return finish(req, pending.popup, { done: "failed", why: "WordPress didn’t send the connection details. Try again, or use an application password." });
   }
   try {
-    const repo = await getAuditRepo({ kind: "business", session });
     // saveConnection checks the site is the audited one, limits attempts and checks the login
     // with WordPress before anything is stored.
     if (!/^https?:\/\//.test(site)) throw new ActionError("WordPress sent an unexpected address.");
-    await saveConnection(repo, session, { site, api: pending.api, username, password });
+    await saveConnection(repo, { site, api: pending.api, username, password });
     return finish(req, pending.popup, { done: "connected" });
   } catch (e) {
     if (e instanceof ActionError) return finish(req, pending.popup, { done: "failed", why: e.message });

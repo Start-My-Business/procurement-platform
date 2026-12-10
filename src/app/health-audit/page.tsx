@@ -5,6 +5,7 @@ import { healthStatus } from "@/lib/audit/domain";
 import { getAuditRepo } from "@/lib/audit/repo";
 import { SOURCE_COUNT } from "@/lib/audit/sources";
 import { auditViewer } from "@/lib/audit/visitor";
+import { orderDetailsHref } from "@/lib/platform/domain";
 import { formatDate } from "@/lib/procurement/domain";
 
 export const metadata: Metadata = { title: "Business health audit" };
@@ -17,7 +18,7 @@ async function Landing() {
   const repo = owner ? await getAuditRepo(owner) : null;
   const [latest, consent] = repo ? await Promise.all([repo.latest(), repo.consent()]) : [null, null];
   const start = consent?.granted ? "/health-audit/start" : "/health-audit/consent";
-  const procurement = session ? "/procurement/new" : "/login?start=trading&next=/procurement/new";
+  const procurement = session ? "/procurement/new" : orderDetailsHref("/procurement/new");
 
   return (
     <div className="space-y-6">
@@ -28,7 +29,7 @@ async function Landing() {
             <h2 className="font-semibold">Your latest audit: {latest.company.name}</h2>
             <p className="text-sm text-muted">
               Run {formatDate(latest.createdAt.slice(0, 10))} · {healthStatus(latest.scores.overall).label}
-              {latest.expiresAt && ` · kept until ${formatDate(latest.expiresAt.slice(0, 10))} unless you sign up`}
+              {latest.expiresAt && " · saved on this browser"}
             </p>
           </div>
           <ButtonLink href={`/health-audit/results/${latest.id}`}>See your results</ButtonLink>
@@ -61,7 +62,7 @@ async function Landing() {
       </div>
       {!session && (
         <p className="text-[13px] text-muted">
-          <Badge>No account needed</Badge> Your audit is kept for 30 days on this browser. Sign up at any point to keep it and let SMB fix what we find.
+          <Badge>No account needed</Badge> Free, including the SEO fixes. Your audit is saved on this browser and kept for 12 months after your last visit.
         </p>
       )}
     </div>

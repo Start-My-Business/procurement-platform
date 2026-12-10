@@ -4,10 +4,11 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getSession, type Session } from "@/lib/session";
+import { VISITOR_AUDIT_DAYS } from "./domain";
 import type { Owner } from "./repo";
 
 export const VISITOR_COOKIE = "smb_audit";
-const MAX_AGE = 60 * 60 * 24 * 30; // matches VISITOR_AUDIT_DAYS
+const MAX_AGE = 60 * 60 * 24 * VISITOR_AUDIT_DAYS; // renewed on every visit (src/proxy.ts)
 
 export async function visitorKey(): Promise<string | null> {
   const v = (await cookies()).get(VISITOR_COOKIE)?.value;

@@ -2,50 +2,44 @@ import "server-only";
 import { claimVisitorAudit } from "@/lib/audit/claim";
 import type { Session } from "@/lib/session";
 import { claimVisitorJourney } from "@/lib/toolkit/visitor";
-import { homeFor, startFor } from "./domain";
+import { homeFor, safeNext, startFor } from "./domain";
 import { takeHeldStage } from "./front-door";
 import { getPlatformRepo } from "./repo";
 import { welcomeNewSupplier } from "./supplier-onboarding";
 
 /**
  * The page a signed-in person should land on, doing any first-visit work on the way:
- * saving a front-door answer given before sign-up, keeping a health audit run before sign-up,
- * and welcoming a new supplier.
+ * saving a front-door answer given before sign-up, bringing across the health audit (with its
+ * evidence, website connection and fixes) and startup roadmap made without an account, and
+ * welcoming a new supplier. With `next` (e.g. the order they were about to place, P3-28), that's
+ * where they go once the work is done.
  *
  * Server Actions must redirect straight to this page, never to /home: /home is a Route
  * Handler, and redirecting an action there leaves the browser's address on /home, so the
  * next form submitted would post to it and fail.
  */
-export async function landingFor(session: Session): Promise<string> {
+export async function landingFor(session: Session, next?: unknown): Promise<string> {
   const repo = await getPlatformRepo(session);
+  const wanted = safeNext(next, "");
+  const goTo = wanted && wanted !== "/home" ? wanted : null;
 
   if (session.orgType === "customer") {
     const profile = await repo.getCustomerProfile();
-    // A health audit run before signing up comes with them (docs/DECISIONS.md, P3-2).
-    if (await claimVisitorAudit(session)) {
-      const held = await takeHeldStage();
-      if (!profile?.stage) await repo.setBusinessStage(held ?? "trading");
-      return "/health-audit/results";
-    }
-    // So does a startup roadmap built before signing up (P4-2).
-    if (await claimVisitorJourney(session)) {
-      const held = await takeHeldStage();
-      if (!profile?.stage) await repo.setBusinessStage(held ?? "new");
-      return "/toolkit";
-    }
-    if (!profile?.stage) {
-      const held = await takeHeldStage();
-      if (held) {
-        await repo.setBusinessStage(held);
-        return startFor(held);
-      }
-    }
-    return homeFor("customer", profile?.stage ?? null);
+    // Anything made without an account comes with them (docs/DECISIONS.md P3-2, P3-28, P4-2).
+    const audit = await claimVisitorAudit(session);
+    const journey = await claimVisitorJourney(session);
+    const held = await takeHeldStage();
+    if (!profile?.stage && (audit || journey || held)) await repo.setBusinessStage(held ?? (journey && !audit ? "new" : "trading"));
+    if (goTo) return goTo;
+    if (audit) return "/health-audit/results";
+    if (journey) return "/toolkit";
+    if (!profile?.stage) return held ? startFor(held) : homeFor("customer", null);
+    return homeFor("customer", profile.stage);
   }
 
   if (session.orgType === "supplier") {
     const entry = await repo.getOwnSupplier();
     if (entry && !entry.approved) await welcomeNewSupplier(session, repo, entry);
   }
-  return homeFor(session.orgType, null);
+  return goTo ?? homeFor(session.orgType, null);
 }

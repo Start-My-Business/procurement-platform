@@ -6,12 +6,26 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { env, isDemoMode } from "@/lib/env";
 
-// The business health audit can be run without an account (docs/DECISIONS.md, P3-2).
+// The health audit and startup toolkit work without an account (docs/DECISIONS.md P3-2, P3-26, P4-2).
 const PUBLIC_PREFIXES = ["/login", "/auth", "/join", "/health-audit", "/toolkit"];
 const isPublic = (path: string) => path === "/" || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(p + "/"));
 
+// A signed-out visitor's audit key and roadmap: kept for 12 months after their last visit (P3-27).
+const VISITOR_COOKIES = ["smb_audit", "smb_roadmap"];
+const VISITOR_MAX_AGE = 60 * 60 * 24 * 365;
+
+/** Each page a signed-out visitor opens keeps their cookies for another 12 months. */
+function renewVisitorCookies(request: NextRequest, response: NextResponse, signedOut: boolean) {
+  if (!signedOut || request.method !== "GET") return response;
+  for (const name of VISITOR_COOKIES) {
+    const value = request.cookies.get(name)?.value;
+    if (value) response.cookies.set(name, value, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: VISITOR_MAX_AGE });
+  }
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
-  if (isDemoMode) return NextResponse.next();
+  if (isDemoMode) return renewVisitorCookies(request, NextResponse.next(), request.cookies.get("smb_demo_as")?.value === "visitor");
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(env.supabaseUrl, env.supabaseKey, {
@@ -33,7 +47,7 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (!user && !isPublic(path)) return redirectKeepingCookies(request, response, "/login", path);
   if (user && path === "/") return redirectKeepingCookies(request, response, "/home");
-  return response;
+  return renewVisitorCookies(request, response, !user);
 }
 
 // A redirect that still carries any refreshed session cookies.

@@ -634,7 +634,7 @@ export function templateHeadline(name: string, scores: Scores, findings: Finding
 }
 
 // ---------- public audits (no account) ----------
-/** How long a visitor's audit is kept before it's deleted. PLACEHOLDER (docs/DECISIONS.md P3-11). */
-export const VISITOR_AUDIT_DAYS = 30;
+/** How long a visitor's data is kept after their last visit. PLACEHOLDER (docs/DECISIONS.md P3-27). */
+export const VISITOR_AUDIT_DAYS = 365;
 /** Abuse limits per visitor IP, per hour. PLACEHOLDERS (docs/DECISIONS.md P3-12). */
 export const RATE_LIMITS = { lookup: 10, audit: 3, wpConnect: 5 } as const;

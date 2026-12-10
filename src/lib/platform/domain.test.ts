@@ -94,3 +94,11 @@ describe("event log", () => {
     expect(describeEvent({ entityType: "email", action: "sent", before: null, after: null })).toBe("Email sent");
   });
 });
+
+describe("ordering without an account", () => {
+  it("asks for contact details, then comes back to the same page", async () => {
+    const { orderDetailsHref } = await import("./domain");
+    expect(orderDetailsHref("/toolkit?stage=formation")).toBe("/login?order=1&next=%2Ftoolkit%3Fstage%3Dformation");
+    expect(orderDetailsHref("https://evil.example/")).toBe("/login?order=1&next=%2Fhome");
+  });
+});

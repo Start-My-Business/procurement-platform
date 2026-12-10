@@ -23,7 +23,7 @@ export async function sendMagicLink(_: LoginState, form: FormData): Promise<Logi
     if (!email.success) return { error: "Enter a valid email address." };
     const persona = addDemoCustomer({ businessName: String(form.get("business") ?? "").trim().slice(0, 120), email: email.data });
     (await cookies()).set(DEMO_PERSONA_COOKIE, persona.id, { httpOnly: true, sameSite: "lax", path: "/" });
-    redirect(await landingFor((await getSession({ demoPersonaId: persona.id }))!));
+    redirect(await landingFor((await getSession({ demoPersonaId: persona.id }))!, form.get("next")));
   }
   const email = z.email().safeParse(String(form.get("email") ?? "").trim());
   if (!email.success) return { error: "Enter a valid email address." };

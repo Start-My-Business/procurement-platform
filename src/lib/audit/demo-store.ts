@@ -8,14 +8,17 @@ import { demoOrg } from "@/lib/platform/demo-store";
 import { demoRequestOrg, demoRequestStatus } from "@/lib/procurement/demo-store";
 import { ActionError } from "@/lib/procurement/errors";
 import { AI_FIX_SHARE, VISITOR_AUDIT_DAYS, type Finding } from "./domain";
+const strip = <T extends Owned>({ orgId: _o, visitorHash: _v, ...rest }: T) => (void _o, void _v, rest);
 import type { AuditRecord, AuditRepo, BusinessAuditRepo, Evidence, Owner, StaffAuditRepo, WebsiteConnection, WebsiteFix } from "./repo";
 
 type DFinding = Finding & { sample: boolean };
 type DAudit = Omit<AuditRecord, "findings"> & { orgId: string | null; visitorHash: string | null; findings: DFinding[] };
 type DConsent = { orgId: string | null; visitorHash: string | null; granted: boolean; at: string; wording: string; version: string };
-type DEvidence = Evidence & { orgId: string };
-type DConnection = WebsiteConnection & { orgId: string };
-type DFix = WebsiteFix & { orgId: string };
+// Each belongs to a business (orgId) or a signed-out visitor (visitorHash), never both.
+type Owned = { orgId: string | null; visitorHash: string | null };
+type DEvidence = Evidence & Owned;
+type DConnection = WebsiteConnection & Owned;
+type DFix = WebsiteFix & Owned;
 
 type DStore = { audits: DAudit[]; consents: DConsent[]; evidence: DEvidence[]; hits: { key: string; at: number }[]; connections: DConnection[]; fixes: DFix[]; fixShare: number };
 const g = globalThis as unknown as { __smbDemoAudit?: DStore };
@@ -60,7 +63,23 @@ export function demoAudit(owner: Owner): AuditRepo | BusinessAuditRepo {
   const consented = () => Boolean(consent()?.granted);
   const audits = () => s.audits.filter((a) => mine(a) && live(a)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
+  const owned = { orgId, visitorHash: vh };
+  // A visit keeps a visitor's audits for another 12 months (placeholder, P3-27).
+  const touch = () => {
+    if (!vh) return;
+    const until = new Date(Date.now() + VISITOR_AUDIT_DAYS * 864e5).toISOString();
+    for (const a of s.audits) if (a.visitorHash === vh && live(a)) a.expiresAt = until;
+  };
+  const findingById = (id: string) => {
+    for (const a of s.audits.filter((x) => mine(x) && live(x))) {
+      const f = a.findings.find((x) => x.id === id);
+      if (f) return { a, f };
+    }
+    return fail("Finding not found");
+  };
+
   const base: AuditRepo = {
+    ownerTag: orgId ? `org:${orgId}` : `visitor:${vh}`,
     async consent() {
       const c = consent();
       return c ? { granted: c.granted, at: c.at } : null;
@@ -70,19 +89,19 @@ export function demoAudit(owner: Owner): AuditRepo | BusinessAuditRepo {
       demoLog({ ...actor, orgId, entityType: "consent_records", entityId: randomUUID(), action: "insert", before: null, after: { kind: "gdpr_audit", granted, wording_version: version } });
       if (!granted) {
         s.audits = s.audits.filter((a) => !mine(a));
-        if (orgId) {
-          s.evidence = s.evidence.filter((e) => e.orgId !== orgId);
-          s.connections = s.connections.filter((c) => c.orgId !== orgId);
-          s.fixes = s.fixes.filter((f) => f.orgId !== orgId || f.status === "applied" || f.status === "undone");
-          for (const f of s.fixes) if (f.orgId === orgId) f.auditId = null;
-        }
+        s.evidence = s.evidence.filter((e) => !mine(e));
+        s.connections = s.connections.filter((c) => !mine(c));
+        s.fixes = s.fixes.filter((f) => !mine(f) || f.status === "applied" || f.status === "undone");
+        for (const f of s.fixes) if (mine(f)) f.auditId = null;
       }
     },
     async latest() {
+      touch();
       const a = audits()[0];
       return a ? toRecord(a) : null;
     },
     async get(id) {
+      touch();
       const a = audits().find((x) => x.id === id);
       return a ? toRecord(a) : null;
     },
@@ -94,8 +113,8 @@ export function demoAudit(owner: Owner): AuditRepo | BusinessAuditRepo {
       if (!consented()) fail("Agree to the data notice before running the audit");
       if (vh) {
         const mineAll = s.audits.filter((a) => a.visitorHash === vh);
-        if (mineAll.filter((a) => Date.parse(a.createdAt) > Date.now() - 36e5).length >= 5 || mineAll.length >= 20)
-          fail("You’ve run a lot of audits. Sign up to keep going, or try again later.");
+        if (mineAll.filter((a) => Date.parse(a.createdAt) > Date.now() - 36e5).length >= 5 || mineAll.length >= 50)
+          fail("You’ve run a lot of audits. Try again later.");
       }
       const id = randomUUID();
       s.audits.push({
@@ -113,6 +132,7 @@ export function demoAudit(owner: Owner): AuditRepo | BusinessAuditRepo {
           requestId: !vh && f.requestId && demoRequestOrg(f.requestId) === orgId ? f.requestId : null,
         })),
       });
+      touch();
       demoLog({ ...actor, orgId, entityType: "health_checks", entityId: id, action: "audit run", before: null, after: { company: input.company.name, overall: input.scores.overall, coverage: input.scores.coverage, findings: input.findings.length, visitor: Boolean(vh) } });
       return id;
     },
@@ -123,23 +143,76 @@ export function demoAudit(owner: Owner): AuditRepo | BusinessAuditRepo {
       s.hits.push({ key, at: Date.now() });
       return true;
     },
-  };
-  if (owner.kind === "visitor") return base;
-
-  const findingById = (id: string) => {
-    for (const a of s.audits.filter((x) => x.orgId === orgId)) {
-      const f = a.findings.find((x) => x.id === id);
-      if (f) return { a, f };
-    }
-    return fail("Finding not found");
-  };
-  const business: BusinessAuditRepo = {
-    ...base,
     async setFindingStatus(id, status) {
       const { f } = findingById(id);
       demoLog({ ...actor, orgId, entityType: "health_findings", entityId: id, action: "update", before: { status: f.status }, after: { status } });
       f.status = status;
     },
+    async evidence() {
+      return clone(s.evidence.filter(mine)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(strip);
+    },
+    async addEvidence(e) {
+      if (!consented()) fail("Agree to the data notice before adding to your audit");
+      if (vh && s.evidence.filter(mine).length >= 50) fail("You’ve added a lot already. Remove something first.");
+      const id = randomUUID();
+      // Visitors' files are never kept (the database refuses a file for them too).
+      s.evidence.push({ id, ...owned, kind: e.kind, data: clone(e.data), source: e.source, fileName: vh ? null : (e.file?.name.slice(0, 200) ?? null), createdAt: now() });
+      touch();
+      demoLog({ ...actor, orgId, entityType: "audit_evidence", entityId: id, action: "insert", before: null, after: { kind: e.kind, source: e.source } });
+    },
+    async removeEvidence(id) {
+      const before = s.evidence.length;
+      s.evidence = s.evidence.filter((e) => !(e.id === id && mine(e)));
+      if (s.evidence.length !== before) demoLog({ ...actor, orgId, entityType: "audit_evidence", entityId: id, action: "delete", before: null, after: null });
+    },
+    async websiteConnection() {
+      const c = s.connections.find(mine);
+      return c ? clone(strip(c)) : null;
+    },
+    async connectWebsite(c) {
+      if (!consented()) fail("Agree to the data notice before connecting your website");
+      if (orgId && demoOrg(orgId)?.type !== "customer") fail("Only the business itself can connect its website");
+      s.connections = s.connections.filter((x) => !mine(x));
+      const id = randomUUID();
+      s.connections.push({ ...clone(c), id, ...owned, createdAt: now() });
+      touch();
+      demoLog({ ...actor, orgId, entityType: "website_connections", entityId: id, action: "insert", before: null, after: { site_url: c.siteUrl, username: c.username } });
+    },
+    async connectionSecret() {
+      return null; // demo mode never keeps a password
+    },
+    async disconnectWebsite() {
+      const c = s.connections.find(mine);
+      s.connections = s.connections.filter((x) => !mine(x));
+      if (c) demoLog({ ...actor, orgId, entityType: "website_connections", entityId: c.id, action: "delete", before: null, after: null });
+    },
+    async fixes(auditId) {
+      return clone(s.fixes.filter((f) => mine(f) && f.auditId === auditId)).map(strip);
+    },
+    async suggestFixes(auditId, list) {
+      if (!consented()) fail("Agree to the data notice before suggesting fixes");
+      if (!s.audits.some((a) => a.id === auditId && mine(a) && live(a))) fail("Audit not found");
+      for (const f of list) {
+        if (s.fixes.some((x) => x.auditId === auditId && x.imageUrl === f.imageUrl)) continue;
+        const id = randomUUID();
+        s.fixes.push({ ...clone(f), id, ...owned, auditId, appliedText: null, status: "proposed", targets: [], error: null, liveChecked: null, simulated: true, appliedAt: null, undoneAt: null, createdAt: now() });
+        demoLog({ ...actor, orgId, entityType: "website_fixes", entityId: id, action: "insert", before: null, after: { image_url: f.imageUrl, suggested: f.suggested, suggested_by: f.suggestedBy } });
+      }
+    },
+    async updateFix(id, patch) {
+      const f = s.fixes.find((x) => x.id === id && mine(x)) ?? fail("Fix not found");
+      if (patch.status === "applied" && !(patch.appliedText ?? f.appliedText)) fail("Approve the alt text first");
+      demoLog({ ...actor, orgId, entityType: "website_fixes", entityId: id, action: "update", before: { status: f.status }, after: { ...patch, targets: undefined } });
+      Object.assign(f, clone(patch));
+    },
+    async fixShare() {
+      return store().fixShare;
+    },
+  };
+  if (owner.kind === "visitor") return base;
+
+  const business: BusinessAuditRepo = {
+    ...base,
     async linkRequest(findingId, requestId) {
       const { f } = findingById(findingId);
       if (demoRequestOrg(requestId) !== orgId) fail("Request not found");
@@ -151,20 +224,6 @@ export function demoAudit(owner: Owner): AuditRepo | BusinessAuditRepo {
       const hit = s.audits.filter((x) => x.orgId === orgId).flatMap((a) => settle(a).findings.map((f) => ({ a, f }))).find((x) => x.f.id === id);
       return hit ? { ...clone(hit.f), auditId: hit.a.id } : null;
     },
-    async evidence() {
-      return clone(s.evidence.filter((e) => e.orgId === orgId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(({ orgId: _o, ...e }) => (void _o, e));
-    },
-    async addEvidence(e) {
-      if (!consented()) fail("Agree to the data notice before adding to the audit");
-      const id = randomUUID();
-      s.evidence.push({ id, orgId: orgId!, kind: e.kind, data: clone(e.data), source: e.source, fileName: e.file?.name.slice(0, 200) ?? null, createdAt: now() });
-      demoLog({ ...actor, orgId, entityType: "audit_evidence", entityId: id, action: "insert", before: null, after: { kind: e.kind, source: e.source } });
-    },
-    async removeEvidence(id) {
-      const before = s.evidence.length;
-      s.evidence = s.evidence.filter((e) => !(e.id === id && e.orgId === orgId));
-      if (s.evidence.length !== before) demoLog({ ...actor, orgId, entityType: "audit_evidence", entityId: id, action: "delete", before: null, after: null });
-    },
     async claim(key) {
       if (demoOrg(orgId!)?.type !== "customer") fail("Only the business itself can keep this audit");
       const h = hash(key);
@@ -172,50 +231,13 @@ export function demoAudit(owner: Owner): AuditRepo | BusinessAuditRepo {
       s.audits = s.audits.filter((a) => a.visitorHash !== h || live(a));
       const moved = s.audits.filter((a) => a.visitorHash === h);
       for (const a of moved) Object.assign(a, { orgId, visitorHash: null, expiresAt: null });
-      if (moved.length) demoLog({ ...actor, orgId, entityType: "health_checks", entityId: orgId!, action: "claimed after sign-up", before: null, after: { audits: moved.length } });
+      for (const e of s.evidence.filter((x) => x.visitorHash === h)) Object.assign(e, { orgId, visitorHash: null });
+      // One website connection per business: keep the business's own if it already has one.
+      if (s.connections.some((c) => c.orgId === orgId)) s.connections = s.connections.filter((c) => c.visitorHash !== h);
+      else for (const c of s.connections.filter((x) => x.visitorHash === h)) Object.assign(c, { orgId, visitorHash: null });
+      for (const f of s.fixes.filter((x) => x.visitorHash === h)) Object.assign(f, { orgId, visitorHash: null });
+      if (moved.length) demoLog({ ...actor, orgId, entityType: "health_checks", entityId: orgId!, action: "claimed on first order", before: null, after: { audits: moved.length } });
       return moved.length;
-    },
-    async websiteConnection() {
-      const c = s.connections.find((x) => x.orgId === orgId);
-      return c ? (({ orgId: _o, ...rest }) => (void _o, clone(rest)))(c) : null;
-    },
-    async connectWebsite(c) {
-      if (!consented()) fail("Agree to the data notice before connecting your website");
-      if (demoOrg(orgId!)?.type !== "customer") fail("Only the business itself can connect its website");
-      s.connections = s.connections.filter((x) => x.orgId !== orgId);
-      const id = randomUUID();
-      s.connections.push({ ...clone(c), id, orgId: orgId!, createdAt: now() });
-      demoLog({ ...actor, orgId, entityType: "website_connections", entityId: id, action: "insert", before: null, after: { site_url: c.siteUrl, username: c.username } });
-    },
-    async connectionSecret() {
-      return null; // demo mode never keeps a password
-    },
-    async disconnectWebsite() {
-      const c = s.connections.find((x) => x.orgId === orgId);
-      s.connections = s.connections.filter((x) => x.orgId !== orgId);
-      if (c) demoLog({ ...actor, orgId, entityType: "website_connections", entityId: c.id, action: "delete", before: null, after: null });
-    },
-    async fixes(auditId) {
-      return clone(s.fixes.filter((f) => f.orgId === orgId && f.auditId === auditId)).map(({ orgId: _o, ...f }) => (void _o, f));
-    },
-    async suggestFixes(auditId, list) {
-      if (!consented()) fail("Agree to the data notice before suggesting fixes");
-      if (!s.audits.some((a) => a.id === auditId && a.orgId === orgId)) fail("Audit not found");
-      for (const f of list) {
-        if (s.fixes.some((x) => x.auditId === auditId && x.imageUrl === f.imageUrl)) continue;
-        const id = randomUUID();
-        s.fixes.push({ ...clone(f), id, orgId: orgId!, auditId, appliedText: null, status: "proposed", targets: [], error: null, liveChecked: null, simulated: true, appliedAt: null, undoneAt: null, createdAt: now() });
-        demoLog({ ...actor, orgId, entityType: "website_fixes", entityId: id, action: "insert", before: null, after: { image_url: f.imageUrl, suggested: f.suggested, suggested_by: f.suggestedBy } });
-      }
-    },
-    async updateFix(id, patch) {
-      const f = s.fixes.find((x) => x.id === id && x.orgId === orgId) ?? fail("Fix not found");
-      if (patch.status === "applied" && !(patch.appliedText ?? f.appliedText)) fail("Approve the alt text first");
-      demoLog({ ...actor, orgId, entityType: "website_fixes", entityId: id, action: "update", before: { status: f.status }, after: { ...patch, targets: undefined } });
-      Object.assign(f, clone(patch));
-    },
-    async fixShare() {
-      return store().fixShare;
     },
   };
   return business;

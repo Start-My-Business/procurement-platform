@@ -7,17 +7,16 @@ import { Badge, Card, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { PROVIDERS, type ConnectionData } from "@/lib/audit/connections";
 import { getAuditRepo } from "@/lib/audit/repo";
 import { isDemoMode } from "@/lib/env";
-import { getSession } from "@/lib/session";
-import { SIGN_UP } from "../../_components";
+import { auditViewer } from "@/lib/audit/visitor";
 import { connectAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Connect your books or bank" };
 
 async function Connections() {
-  const session = await getSession();
-  if (!session) redirect(SIGN_UP);
-  if (session.orgType !== "customer") return <Notice>The health audit is for customer businesses.</Notice>;
-  const repo = await getAuditRepo({ kind: "business", session });
+  const { session, owner } = await auditViewer();
+  if (session && !owner) return <Notice>The health audit is for customer businesses.</Notice>;
+  if (!owner) redirect("/health-audit/consent");
+  const repo = await getAuditRepo(owner);
   if (!(await repo.consent())?.granted) redirect("/health-audit/consent");
   const done = new Map((await repo.evidence()).filter((e) => e.kind === "connection").map((e) => [(e.data as unknown as ConnectionData).provider, (e.data as unknown as ConnectionData).status]));
   return (

@@ -11,6 +11,20 @@ async function Form({ searchParams }: { searchParams: PageProps<"/login">["searc
   const sp = await searchParams;
   const next = typeof sp.next === "string" ? sp.next : undefined;
   const stage = parseStage(sp.start);
+  if (sp.order === "1") {
+    return (
+      <>
+        <h1 className="text-2xl font-extrabold tracking-tight">Where should we send updates about this job?</h1>
+        <p className="mt-1 mb-6 text-muted">
+          SMB matches you with a vetted supplier and keeps you posted by email. Your audit, roadmap and fixes come with you. No password needed.
+        </p>
+        <LoginForm next={next} order />
+        <p className="mt-4 text-[13px] text-muted">
+          Changed your mind? <Link href={next ?? "/"} className="underline underline-offset-2">Go back</Link>. Everything else stays free without this.
+        </p>
+      </>
+    );
+  }
   return (
     <>
       <h1 className="text-2xl font-extrabold tracking-tight">{stage ? "Create your account" : "Sign in"}</h1>

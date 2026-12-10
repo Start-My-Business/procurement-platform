@@ -141,11 +141,11 @@ src/
     audit/fixes.ts, crypto.ts Suggest, apply and undo SEO fixes; encrypting the saved password
     audit/run.ts, ai.ts       Runs an audit; Claude summary and document reading, with fallbacks
     audit/repo.ts             Data access for audits: Supabase (business or visitor) and demo
-    audit/visitor.ts          The signed-out visitor's audit key (cookie) and claim on sign-up
+    audit/visitor.ts          The signed-out visitor's key (cookie, 12 months) and claim on first order
     toolkit/domain.ts         Startup toolkit rules: stages, structure decision, status, ticks
                               from signed-off jobs, obligations; unit tested
     toolkit/repo.ts           A business's roadmap: Supabase and demo
-    toolkit/visitor.ts        A visitor's roadmap (cookie) and saving it on sign-up
+    toolkit/visitor.ts        A visitor's roadmap (cookie) and saving it on first order
     toolkit/ai.ts, link.ts    Claude's advice per stage (checklist fallback); linking requests
     platform/domain.ts        Organisation types, the front-door answer, where each person lands
     platform/repo.ts          Customer profile, supplier entry, events, consents, staff lists
@@ -159,9 +159,11 @@ supabase/
   tests/compliance.test.ts    Supplier compliance in the database: documents, approval, and
                               who can be matched
   tests/health-audit.test.ts  Health audit in the database: consent gate, visitor keys, claim
-                              on sign-up, who sees what, findings closed on sign-off, limits
+                              on first order, who sees what, findings closed on sign-off, limits
   tests/website-fixes.test.ts The WordPress connection and SEO fixes: who connects, who reads
                               the password, the fix share, undo, withdrawal
+  tests/free-without-account.test.ts Visitors without an account: evidence, WordPress, fixes
+                              by key only, 12-month expiry, withdrawal, claim on first order
   tests/startup-toolkit.test.ts The startup roadmap: who starts, reads and changes it, and
                               linking only the business's own requests
   seed.sql                    Sample (placeholder) suppliers

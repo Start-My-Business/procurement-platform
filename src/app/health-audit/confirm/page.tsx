@@ -58,7 +58,7 @@ async function Confirm({ searchParams }: { searchParams: PageProps<"/health-audi
   let error: string | null = null;
 
   if (isLiveJurisdiction(j) && owner.kind === "visitor" && !(await repo.rateLimit("lookup", await callerHash(), RATE_LIMITS.lookup, 3600))) {
-    error = "You’ve searched a lot from here. Try again in an hour, or sign up to keep going.";
+    error = "You’ve searched a lot from here. Try again in an hour.";
   } else if (isLiveJurisdiction(j)) {
     try {
       company = await getCompany(str(sp.n));

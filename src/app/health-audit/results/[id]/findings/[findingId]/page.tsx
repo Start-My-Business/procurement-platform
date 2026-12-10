@@ -5,12 +5,13 @@ import { Suspense } from "react";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Badge, ButtonLink, Card, CardHeader, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { pillarLabel } from "@/lib/audit/domain";
-import { getAuditRepo, type BusinessAuditRepo } from "@/lib/audit/repo";
+import { getAuditRepo } from "@/lib/audit/repo";
 import { auditViewer } from "@/lib/audit/visitor";
 import { categoryLabel, gbp } from "@/lib/procurement/domain";
 import { getRepo } from "@/lib/procurement/repo";
 import { setFindingStatusAction } from "../../../../actions";
-import { SEVERITY, SIGN_UP, STATUS, TYPE_LABEL } from "../../../../_components";
+import { orderDetailsHref } from "@/lib/platform/domain";
+import { SEVERITY, STATUS, TYPE_LABEL } from "../../../../_components";
 
 export const metadata: Metadata = { title: "Let SMB handle this" };
 
@@ -24,7 +25,6 @@ async function FindingView({ params }: { params: P["params"] }) {
   const audit = await (await getAuditRepo(owner)).get(id);
   const f = audit?.findings.find((x) => x.id === findingId);
   if (!audit || !f) notFound();
-  const biz = owner.kind === "business" ? ((await getAuditRepo(owner)) as BusinessAuditRepo) : null;
   const packages = session && f.category ? await (await getRepo(session)).listPackages(f.category) : [];
   const back = `/health-audit/results/${id}`;
   const q = `finding=${encodeURIComponent(f.id)}`;
@@ -68,9 +68,9 @@ async function FindingView({ params }: { params: P["params"] }) {
             <div className="space-y-3 p-5">
               {!session ? (
                 <>
-                  <p className="text-sm text-muted">Sign up free to order a fixed-price package or get quotes. Your audit comes with you.</p>
-                  <ButtonLink href={SIGN_UP} variant="brand">
-                    Sign up to let SMB handle this
+                  <p className="text-sm text-muted">Tell us where to send updates about the job, and we’ll show you the fixed-price options. Your audit comes with you.</p>
+                  <ButtonLink href={orderDetailsHref(`/health-audit/results/${id}/findings/${f.id}`)} variant="brand">
+                    Let SMB handle this
                   </ButtonLink>
                 </>
               ) : (
@@ -113,29 +113,27 @@ async function FindingView({ params }: { params: P["params"] }) {
       </div>
 
       <aside className="space-y-3">
-        {biz && (
-          <Card className="space-y-2 p-4">
-            <h2 className="text-sm font-semibold">Status</h2>
-            <ActionForm action={setFindingStatusAction} className="flex flex-wrap gap-2">
-              <input type="hidden" name="findingId" value={f.id} />
-              {f.status !== "done" && (
-                <SubmitButton name="status" value="done" size="sm" variant="secondary">
-                  Mark as done
-                </SubmitButton>
-              )}
-              {f.status !== "dismissed" && f.status !== "done" && (
-                <SubmitButton name="status" value="dismissed" size="sm" variant="ghost">
-                  Dismiss
-                </SubmitButton>
-              )}
-              {(f.status === "dismissed" || f.status === "done") && (
-                <SubmitButton name="status" value="open" size="sm" variant="secondary">
-                  Reopen
-                </SubmitButton>
-              )}
-            </ActionForm>
-          </Card>
-        )}
+        <Card className="space-y-2 p-4">
+          <h2 className="text-sm font-semibold">Status</h2>
+          <ActionForm action={setFindingStatusAction} className="flex flex-wrap gap-2">
+            <input type="hidden" name="findingId" value={f.id} />
+            {f.status !== "done" && (
+              <SubmitButton name="status" value="done" size="sm" variant="secondary">
+                Mark as done
+              </SubmitButton>
+            )}
+            {f.status !== "dismissed" && f.status !== "done" && (
+              <SubmitButton name="status" value="dismissed" size="sm" variant="ghost">
+                Dismiss
+              </SubmitButton>
+            )}
+            {(f.status === "dismissed" || f.status === "done") && (
+              <SubmitButton name="status" value="open" size="sm" variant="secondary">
+                Reopen
+              </SubmitButton>
+            )}
+          </ActionForm>
+        </Card>
         <Link href={back} className="block text-sm underline underline-offset-2">
           Back to your results
         </Link>

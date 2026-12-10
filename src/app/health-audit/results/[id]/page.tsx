@@ -6,13 +6,13 @@ import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Badge, ButtonLink, Card, CardHeader, Disclosure, EmptyState, LinkTabs, Notice, PageHeader, ScoreBar, ScoreRing, Skeleton, Table } from "@/components/ui";
 import { providerName, type ConnectionData } from "@/lib/audit/connections";
 import { fixBudget, healthStatus, PILLARS, planBuckets, quickWins, rankFindings, type Figures } from "@/lib/audit/domain";
-import { getAuditRepo, type AuditRecord, type BusinessAuditRepo, type Evidence } from "@/lib/audit/repo";
+import { getAuditRepo, type AuditRecord, type AuditRepo, type Evidence } from "@/lib/audit/repo";
 import { SEO_LABEL, type SeoIssue, type SeoKind } from "@/lib/audit/seo";
 import { sameImage } from "@/lib/audit/wordpress";
 import { auditViewer } from "@/lib/audit/visitor";
 import { formatDate, gbp } from "@/lib/procurement/domain";
 import { rerunAction, withdrawConsentAction } from "../../actions";
-import { CheckRow, FindingRow, SignUpCard, SourcesList } from "../../_components";
+import { CheckRow, FindingRow, SourcesList } from "../../_components";
 
 export const metadata: Metadata = { title: "Your business health audit" };
 
@@ -28,13 +28,10 @@ type Tab = (typeof TABS)[number]["id"];
 const findingHref = (a: AuditRecord, id: string) => `/health-audit/results/${a.id}/findings/${id}`;
 
 /** "Let SMB fix some of these": on the Overview and SEO tabs whenever the crawl found something it can fix. */
-async function SeoFixCard({ a, repo }: { a: AuditRecord; repo: BusinessAuditRepo | null }) {
+async function SeoFixCard({ a, repo }: { a: AuditRecord; repo: AuditRepo }) {
   const seo = a.websiteResult?.seo;
   if (!seo || !seo.issues.some((i) => i.fix)) return null;
   const title = `Let SMB fix some of your ${seo.issues.length} SEO issues`;
-  if (!repo) {
-    return <SignUpCard title={title} body="Sign up free, connect your WordPress site in one click, and we’ll add missing image descriptions for you to approve. Your audit comes with you." />;
-  }
   const [share, fixes, conn] = await Promise.all([repo.fixShare(), repo.fixes(a.id), repo.websiteConnection()]);
   const budget = fixBudget(seo.issues.length, share);
   const applied = fixes.filter((f) => f.status === "applied").length;
@@ -57,7 +54,7 @@ async function SeoFixCard({ a, repo }: { a: AuditRecord; repo: BusinessAuditRepo
   );
 }
 
-function Overview({ a, repo }: { a: AuditRecord; repo: BusinessAuditRepo | null }) {
+function Overview({ a, repo }: { a: AuditRecord; repo: AuditRepo }) {
   const wins = quickWins(a.findings, 5);
   return (
     <div className="space-y-6">
@@ -148,7 +145,7 @@ const pagePath = (u: string | null) => {
   }
 };
 
-async function Seo({ a, repo }: { a: AuditRecord; repo: BusinessAuditRepo | null }) {
+async function Seo({ a, repo }: { a: AuditRecord; repo: AuditRepo }) {
   const seo = a.websiteResult?.seo;
   if (!seo) {
     return (
@@ -158,7 +155,7 @@ async function Seo({ a, repo }: { a: AuditRecord; repo: BusinessAuditRepo | null
       />
     );
   }
-  const fixes = repo ? await repo.fixes(a.id) : [];
+  const fixes = await repo.fixes(a.id);
   const fixed = (i: SeoIssue) => i.fix && fixes.some((f) => f.status === "applied" && sameImage(f.imageUrl, i.fix!.imageUrl));
   const kinds = [...new Set(seo.issues.map((i) => i.kind))].sort(
     (x, y) => Math.min(...seo.issues.filter((i) => i.kind === x).map((i) => sevRank[i.severity])) - Math.min(...seo.issues.filter((i) => i.kind === y).map((i) => sevRank[i.severity]))
@@ -242,22 +239,7 @@ function evidenceLabel(e: Evidence) {
   return `${providerName(c.provider)}: ${c.status === "sample" ? "sample data" : "you asked to connect"}`;
 }
 
-async function Deepen({ a, repo }: { a: AuditRecord; repo: BusinessAuditRepo | null }) {
-  if (!repo) {
-    return (
-      <div className="space-y-4">
-        <SignUpCard title="Sign up to deepen the audit" body="Add your accounts and contracts, or connect your books, to unlock the financial, spend, contract and exit-readiness checks. Your audit comes with you." />
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {DEEPEN.map((d) => (
-            <li key={d.href} className="rounded-2xl border border-line p-4">
-              <div className="font-semibold">{d.name}</div>
-              <p className="text-[13px] text-muted">{d.desc}</p>
-            </li>
-          ))}
-        </ul>
-      </div>
-    );
-  }
+async function Deepen({ a, repo }: { a: AuditRecord; repo: AuditRepo }) {
   const [evidence, site] = await Promise.all([repo.evidence(), repo.websiteConnection()]);
   const added = (kind: string) => (kind === "website" ? (site ? 1 : 0) : evidence.filter((e) => e.kind === kind).length);
   const newer = evidence.filter((e) => e.createdAt > a.createdAt).length;
@@ -314,8 +296,7 @@ async function Results({ params, searchParams }: { params: PageProps<"/health-au
   if (!a) notFound();
   const tab: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "overview";
   const status = healthStatus(a.scores.overall);
-  const biz = owner.kind === "business" ? (repo as BusinessAuditRepo) : null;
-  const history = biz ? await biz.history() : [];
+  const history = owner.kind === "business" ? await repo.history() : [];
   const sample = a.company.source === "sample";
 
   return (
@@ -353,18 +334,17 @@ async function Results({ params, searchParams }: { params: PageProps<"/health-au
       </Card>
 
       {owner.kind === "visitor" && (
-        <SignUpCard
-          title="Keep this audit and let SMB fix what we found"
-          body={`It’s saved on this browser until ${a.expiresAt ? formatDate(a.expiresAt.slice(0, 10)) : "30 days from now"}. Sign up free to keep it, track progress and get fixed-price help from vetted suppliers.`}
-        />
+        <p className="text-[13px] text-muted">
+          <Badge>No account needed</Badge> Saved on this browser. Come back any time: it’s kept for 12 months after your last visit.
+        </p>
       )}
 
       <LinkTabs label="Audit sections" current={tab} tabs={TABS.map((t) => ({ id: t.id, label: t.label, href: `/health-audit/results/${a.id}?tab=${t.id}` }))} />
-      {tab === "overview" && <Overview a={a} repo={biz} />}
+      {tab === "overview" && <Overview a={a} repo={repo} />}
       {tab === "findings" && <Findings a={a} />}
-      {tab === "seo" && <Seo a={a} repo={biz} />}
+      {tab === "seo" && <Seo a={a} repo={repo} />}
       {tab === "plan" && <Plan a={a} />}
-      {tab === "deepen" && <Deepen a={a} repo={biz} />}
+      {tab === "deepen" && <Deepen a={a} repo={repo} />}
 
       <Card className="flex flex-wrap items-center gap-3 p-5">
         <div className="min-w-0 flex-1">
@@ -398,7 +378,7 @@ async function Results({ params, searchParams }: { params: PageProps<"/health-au
       )}
 
       <Disclosure summary="Delete my audit data">
-        <p className="mb-3 text-sm text-muted">This withdraws your consent and deletes your audit results{biz ? " and anything you’ve added to them" : ""}. Requests you’ve raised with suppliers aren’t affected.</p>
+        <p className="mb-3 text-sm text-muted">This withdraws your consent and deletes your audit results and anything you’ve added to them. Requests you’ve raised with suppliers aren’t affected.</p>
         <ActionForm action={withdrawConsentAction}>
           <SubmitButton variant="secondary" pendingLabel="Deleting…">
             Withdraw consent and delete

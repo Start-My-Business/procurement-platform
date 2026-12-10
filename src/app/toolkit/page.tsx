@@ -5,6 +5,7 @@ import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Badge, ButtonLink, Card, Field, Notice, PageHeader, RadioCard, Select, Skeleton, Textarea, cx } from "@/components/ui";
 import { gbp, type PackageOffer } from "@/lib/procurement/domain";
 import { getRepo } from "@/lib/procurement/repo";
+import { orderDetailsHref } from "@/lib/platform/domain";
 import type { Session } from "@/lib/session";
 import {
   ADVISOR_URL,
@@ -69,7 +70,7 @@ function Onboarding({ signedIn }: { signedIn: boolean }) {
           </div>
         </fieldset>
         <SubmitButton pendingLabel="Building your roadmap…">Build my roadmap →</SubmitButton>
-        {!signedIn && <p className="text-[13px] text-muted"><Badge>No account needed</Badge> Your roadmap is kept on this browser for 90 days. Sign up to keep it and order services.</p>}
+        {!signedIn && <p className="text-[13px] text-muted"><Badge>No account needed</Badge> Free. Your roadmap is saved on this browser and kept for 12 months after your last visit.</p>}
       </ActionForm>
     </Card>
   );
@@ -159,14 +160,15 @@ async function Services({ stage, session, links }: { stage: Stage; session: Sess
   const repo = session ? await getRepo(session) : null;
   const packages = new Map<string, PackageOffer[]>();
   if (repo) for (const c of new Set(stage.services.map((s) => s.category))) packages.set(c, await repo.listPackages(c));
-  const signUp = `/login?start=new&next=${encodeURIComponent(`/toolkit?stage=${stage.id}`)}`;
+  const details = orderDetailsHref(`/toolkit?stage=${stage.id}`);
 
   return (
     <section aria-labelledby="services" className="space-y-3">
       <h3 id="services" className="font-semibold">Services for this stage</h3>
       {!session && (
         <Notice tone="brand">
-          <Link href={signUp} className="font-semibold underline">Create a free account</Link> to order these from SMB’s approved suppliers. Your roadmap comes with you.
+          SMB can do these for you through vetted suppliers, at a fixed price. <Link href={details} className="font-semibold underline">Let SMB handle this</Link>: tell us where
+          to send updates and we’ll show you the options. Your roadmap comes with you.
         </Notice>
       )}
       <ul className="space-y-3">
@@ -230,7 +232,7 @@ function Header({ journey, links, signedIn }: { journey: Journey; links: Roadmap
         <h2 className="truncate font-semibold">{journey.profile.idea}</h2>
         <p className="text-sm text-muted">
           {sum.done} of {sum.total} stages done{sum.inProgress ? ` · ${sum.inProgress} in progress` : ""}
-          {!signedIn && " · kept on this browser until you sign up"}
+          {!signedIn && " · saved on this browser"}
         </p>
       </div>
       {ready ? <Badge tone="good">Exit-ready</Badge> : <Badge tone={sum.done || sum.inProgress ? "warn" : "neutral"}>{sum.done || sum.inProgress ? "In progress" : "Not started"}</Badge>}
