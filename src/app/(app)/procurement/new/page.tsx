@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageHeader, Skeleton } from "@/components/ui";
 import { getAuditRepo } from "@/lib/audit/repo";
+import { goalLabel, serviceFor } from "@/lib/concierge/domain";
+import { conciergeTask } from "@/lib/concierge/run";
 import { getRepo } from "@/lib/procurement/repo";
 import { requireCustomer } from "@/lib/session";
 import { parseRoadmapRef } from "@/lib/toolkit/link";
@@ -11,8 +13,21 @@ export const metadata: Metadata = { title: "New request" };
 
 async function Wizard({ searchParams }: { searchParams: PageProps<"/procurement/new">["searchParams"] }) {
   const session = await requireCustomer();
-  const { finding: findingId, roadmap } = await searchParams;
+  const { finding: findingId, roadmap, concierge } = await searchParams;
   let fromFinding: FromFinding | undefined;
+  // "Let's fix this" from the concierge's plan: start with the task's service filled in.
+  const task = await conciergeTask(session, concierge);
+  const taskService = task ? serviceFor(task) : null;
+  if (task && taskService) {
+    fromFinding = {
+      findingId: null,
+      concierge: task.id,
+      source: "concierge",
+      title: task.title,
+      brief: { category: taskService, need: `${task.title}.${task.goal && task.goal !== "other" ? ` For my goal: ${goalLabel(task.goal).toLowerCase()}.` : ""}`.slice(0, 3000), budget: "", neededBy: "" },
+      packages: await (await getRepo(session)).listPackages(taskService),
+    };
+  }
   // "Get a quote" from a startup roadmap stage: start with the service filled in.
   const ref = parseRoadmapRef(roadmap);
   if (ref) {

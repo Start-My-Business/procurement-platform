@@ -7,11 +7,12 @@ import { JoinForm } from "./join-form";
 
 export const metadata: Metadata = { title: "Join as a supplier" };
 
-/** An invitation link carries the address SMB has on file (?email=). */
+/** An invitation link carries the address SMB has on file (?email=); the concierge passes the business name (?name=). */
 async function Form({ searchParams }: { searchParams: PageProps<"/join/supplier">["searchParams"] }) {
-  const { email } = await searchParams;
+  const { email, name } = await searchParams;
   const v = typeof email === "string" && email.length <= 200 && /^[^\s@]+@[^\s@]+$/.test(email) ? email : undefined;
-  return <JoinForm email={v} />;
+  const n = typeof name === "string" ? name.trim().slice(0, 160) : undefined;
+  return <JoinForm email={v} businessName={n || undefined} />;
 }
 
 export default function JoinSupplierPage(props: PageProps<"/join/supplier">) {

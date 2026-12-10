@@ -22,7 +22,15 @@ export const CUSTOMER_NAV: NavItem[] = [
       { label: "Latest results", href: "/health-audit/results" },
     ],
   },
-  { label: "AI concierge" },
+  {
+    label: "AI concierge",
+    href: "/concierge",
+    children: [
+      { label: "Concierge", href: "/concierge" },
+      { label: "Your plan", href: "/concierge/plan" },
+      { label: "Reports", href: "/concierge/reports" },
+    ],
+  },
   {
     label: "Startup toolkit",
     href: "/toolkit",

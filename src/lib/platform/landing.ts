@@ -1,5 +1,6 @@
 import "server-only";
 import { claimVisitorAudit } from "@/lib/audit/claim";
+import { claimVisitorConcierge } from "@/lib/concierge/run";
 import type { Session } from "@/lib/session";
 import { claimVisitorJourney } from "@/lib/toolkit/visitor";
 import { homeFor, safeNext, startFor } from "./domain";
@@ -10,7 +11,7 @@ import { welcomeNewSupplier } from "./supplier-onboarding";
 /**
  * The page a signed-in person should land on, doing any first-visit work on the way:
  * saving a front-door answer given before sign-up, bringing across the health audit (with its
- * evidence, website connection and fixes) and startup roadmap made without an account, and
+ * evidence, website connection and fixes), concierge plan and startup roadmap made without an account, and
  * welcoming a new supplier. With `next` (e.g. the order they were about to place, P3-28), that's
  * where they go once the work is done.
  *
@@ -25,14 +26,18 @@ export async function landingFor(session: Session, next?: unknown): Promise<stri
 
   if (session.orgType === "customer") {
     const profile = await repo.getCustomerProfile();
-    // Anything made without an account comes with them (docs/DECISIONS.md P3-2, P3-28, P4-2).
+    // Anything made without an account comes with them (docs/DECISIONS.md P3-2, P3-28, P4-2, P6-2).
+    // The concierge first: the audit claim forgets the browser key they share.
+    const concierge = await claimVisitorConcierge(session);
     const audit = await claimVisitorAudit(session);
     const journey = await claimVisitorJourney(session);
     const held = await takeHeldStage();
-    if (!profile?.stage && (audit || journey || held)) await repo.setBusinessStage(held ?? (journey && !audit ? "new" : "trading"));
+    const told = concierge?.stage ? (concierge.stage === "new" ? "new" : "trading") : null;
+    if (!profile?.stage && (audit || journey || held || told)) await repo.setBusinessStage(held ?? (audit ? "trading" : journey ? "new" : told ?? "trading"));
     if (goTo) return goTo;
     if (audit) return "/health-audit/results";
     if (journey) return "/toolkit";
+    if (concierge) return "/concierge/plan";
     if (!profile?.stage) return held ? startFor(held) : homeFor("customer", null);
     return homeFor("customer", profile.stage);
   }

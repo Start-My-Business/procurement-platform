@@ -57,7 +57,14 @@ export async function consentAction(_: FormState, form: FormData): Promise<FormS
     if (e instanceof ActionError) return { error: e.message };
     throw e;
   }
-  redirect(decision === "agree" ? "/health-audit/start" : "/health-audit/consent?declined=1");
+  // Carry on with the company name and website they came with, if any.
+  const carry = new URLSearchParams(
+    (["q", "w"] as const).flatMap((k) => {
+      const v = form.get(k);
+      return typeof v === "string" && v.trim() ? [[k, v.trim().slice(0, k === "q" ? 160 : 300)]] : [];
+    })
+  );
+  redirect(decision === "agree" ? `/health-audit/start${carry.size ? `?${carry}` : ""}` : "/health-audit/consent?declined=1");
 }
 
 export async function withdrawConsentAction(): Promise<FormState> {

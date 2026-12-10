@@ -4,8 +4,8 @@ Where the build is up to. Each phase ends with: `npm run check` and `npm run bui
 rules have unit tests, new tables have RLS tests, the flow has been clicked through, and this
 file is updated. Then the phase stops for review. Open questions are in `docs/DECISIONS.md`.
 
-**Current status:** Phase 4 built, verified in demo mode and committed; stopped for review.
-Phases 0 to 3 are approved and committed. Phases 0 to 4 are **not verified with real sign-in** (waiting for the Supabase project). (9 Dec 2026)
+**Current status:** Phase 6 built, verified in demo mode and committed; stopped for review.
+Phases 0 to 5 are approved and committed. Nothing is **verified with real sign-in** yet (waiting for the Supabase project). (10 Dec 2026)
 
 ## Before Phase 0 (already in the repo)
 - [x] Next.js 16 app with Supabase sign-in by emailed link, and demo mode
@@ -469,10 +469,10 @@ P3-2, P3-11, P3-12 and P4-2 updated.
   then orders and lands back on the finding with its packages); Phase 4 20/20; Phase 1 34/34;
   Phase 2 19/19. No page a visitor sees says "Sign up".
 
-## Phas## Phase 5: Customer dashboard
+## Phase 5: Customer dashboard
 Status: **approved and committed. Not verified with real sign-in.** Decisions
-P5-1 to P5-12. Migration `20261215000000_customer_dashboard.sql` is **not yet applied** to the live
-database.
+P5-1 to P5-12. Migration `20261215000000_customer_dashboard.sql` applied to the live database
+(10 Dec 2026).
 
 - [x] Overview (`/dashboard`, now the customer's home and in the menu): business health score with
       pillars (or the free audit offered), next on your critical path, six tiles (Cost, Time,
@@ -511,15 +511,53 @@ database.
   is their home after that.
 - Only the latest snapshot is kept, not a history of figures over time.
 
-e 6: AI concierge
-Status: not started
+## Phase 6: AI concierge
+Status: **built, verified in demo mode and committed; stopped for review. Not verified with real
+sign-in or Claude.** Decisions P6-1 to P6-11. Migration `20261216000000_concierge.sql` applied to
+the live database (10 Dec 2026).
 
-- [ ] Conversational intake that asks only what matters
-- [ ] Free report, quick fixes and task checklist
-- [ ] Hand-off into the startup or existing-business route
+- [x] Conversational intake (`/concierge`), free with no account: one question at a time, with the
+      prototype's wording. Starting a business: idea or name, website ("Not yet"), then idea,
+      launch, raise or set-up. Up and running: company, website ("We don't have one"), then grow,
+      profit, expand, risk, invest or team. Each goal has its follow-ups; any answer can be typed
+- [x] Branches: profit, "all handled" never asks to connect Xero or QuickBooks, "I'd like help"
+      offers them; expand says whether SMB forms companies in that country and adds its formation,
+      trademark and accounts tasks; a goal in their own words; "do you provide services to other
+      businesses?" only when it fits, leading to supplier sign-up
+- [x] Free report per goal: headline, findings, the Companies House name check (new businesses),
+      the health audit's real findings (established), the upside range with its working (grow),
+      kinds of competitor, quick fixes. Claude with checks, or the prototype's report without it
+- [x] Task plan (`/concierge/plan`) by the seven categories: all, quick wins, important, completed;
+      tick, star, add and remove your own; free tools; "Let's fix this" opens the request with the
+      service filled in (visitors give only an email and business name) and shows "In hand with SMB"
+- [x] Hand-offs: new → the toolkit with the idea filled in; established → the health audit with
+      name and website filled in (through consent); supplier → panel sign-up with the name filled in
+- [x] Everything comes across on the first order (before the audit claim, which forgets the key)
 
-**Done when:** a visitor can go from their first answer to a report and their first task, and
-every branch in the concierge journey map works.
+### Verified (10 Dec 2026)
+- `npm run check` passes: 449 tests, including 44 new rules tests in
+  `src/lib/concierge/domain.test.ts` (every goal on both routes reaches a report, both profit
+  branches, expand, the supplier question, typed answers, stale answers, fallbacks, tasks, the
+  upside working) and 14 database tests in `supabase/tests/concierge.test.ts` (members and staff
+  read a plan, only members change it, suppliers and others can't, visitors only by key, claim on
+  first order keeping a business's own, 12-month clean-up). `npm run build` passes.
+- Phase 6 walk-through 24/24 in demo mode, without Claude: front door → concierge → first answer →
+  report → first task on the plan; all four startup goals; grow with three follow-ups, then the
+  audit run from the report and the upside range appearing (£7,200 to £16,550 a year, with the
+  working); the supplier question asked once and only for an accountancy; both profit branches;
+  Germany and an unknown country; risk, invest, team (typed), a goal in their own words; plan
+  filters, tick, star, add, remove; toolkit, audit and supplier hand-offs with details filled in;
+  "Let's fix this" as a visitor → contact details → request filled in → package ordered → "In hand
+  with SMB", with the whole conversation now saved to the business; another visitor sees nothing;
+  start over; a signed-in customer; suppliers kept out; no browser errors. Checked by eye in light
+  and dark mode.
+- The Phase 1 (34/34), 2 (19/19), 3 (22/22), 4 (20/20), 5 (13/13) and SEO (19/19) walk-throughs still pass.
+
+### Known behaviour
+- Reports are written when the goal's last question is answered; audit findings and the upside
+  range are read live, so running the audit later updates earlier reports.
+- The concierge doesn't look anyone up by itself (P6-8).
+- Fixed on the way: the audit's consent step now keeps the company name and website it was given.
 
 ## Phase 7: Accountant portal
 Status: not started

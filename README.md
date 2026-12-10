@@ -96,6 +96,8 @@ src/
     files/terms/[id]/         Serves a supplier's terms PDF to people allowed to read it
     files/compliance/[id]/    Serves a compliance document to its supplier and to staff
     api/cron/compliance/      Daily expiry reminders and audit clean-up (needs CRON_SECRET)
+    concierge/                AI concierge, free without an account: one question at a time →
+                              a free report and tasks; plan/ (the task checklist), reports/
     (app)/                    Customer portal: sidebar layout + modules
       dashboard/              The customer's home: health score, next task, six tiles, quick
                               wins; [section]/ has four KPIs, a breakdown chart, actions and the
@@ -154,6 +156,10 @@ src/
     dashboard/domain.ts       Dashboard figures with the records behind each one, actions,
                               next task, record scores; unit tested
     dashboard/load.ts, repo.ts Gathers the inputs and keeps the metric snapshot up to date
+    concierge/domain.ts       The concierge's question tree (rebuilt from the answers), fallback
+                              reports, tasks, "Let's fix this" services, upside range; unit tested
+    concierge/repo.ts, run.ts One plan per business or visitor key; writing reports, claiming
+    concierge/ai.ts           Claude's report and goal matching (template fallback)
     platform/domain.ts        Organisation types, the front-door answer, where each person lands
     platform/repo.ts          Customer profile, supplier entry, events, consents, staff lists
     email/                    Sending email: Resend, or a log-only outbox without a key
@@ -172,6 +178,8 @@ supabase/
   tests/free-without-account.test.ts Visitors without an account: evidence, WordPress, fixes
                               by key only, 12-month expiry, withdrawal, claim on first order
   tests/customer-dashboard.test.ts The dashboard's figures: who reads and saves them, source ids
+  tests/concierge.test.ts     The concierge plan: members and staff only, visitors by key,
+                              claim on first order, 12-month clean-up
   tests/startup-toolkit.test.ts The startup roadmap: who starts, reads and changes it, and
                               linking only the business's own requests
   seed.sql                    Sample (placeholder) suppliers

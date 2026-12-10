@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Confirm your order" };
 
 async function Order({ params, searchParams }: { params: Promise<{ packageId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { packageId } = await params;
-  const { finding, roadmap } = await searchParams;
+  const { finding, roadmap, concierge } = await searchParams;
   const session = await requireCustomer();
   const repo = await getRepo(session);
   const pkg = (await repo.listPackages()).find((p) => p.id === packageId);
@@ -64,6 +64,7 @@ async function Order({ params, searchParams }: { params: Promise<{ packageId: st
           <input type="hidden" name="packageId" value={pkg.id} />
           {typeof finding === "string" && <input type="hidden" name="findingId" value={finding} />}
           {typeof roadmap === "string" && <input type="hidden" name="roadmap" value={roadmap} />}
+          {typeof concierge === "string" && <input type="hidden" name="concierge" value={concierge} />}
           {current.terms ? (
             <Card>
               <CardHeader title="Supplier’s terms of business" sub={`${s?.name ?? pkg.supplierName} · v${current.terms.version}`} />
@@ -86,7 +87,7 @@ async function Order({ params, searchParams }: { params: Promise<{ packageId: st
           )}
           {elRequired && !el && <Notice>This is regulated work, but the supplier hasn’t provided a letter of engagement yet. Ask them for one before work starts.</Notice>}
           <div className="flex flex-wrap gap-2.5">
-            <ButtonLink href={typeof roadmap === "string" ? `/procurement/new?roadmap=${encodeURIComponent(roadmap)}` : "/procurement/new"} variant="secondary">Customise instead</ButtonLink>
+            <ButtonLink href={typeof roadmap === "string" ? `/procurement/new?roadmap=${encodeURIComponent(roadmap)}` : typeof concierge === "string" ? `/procurement/new?concierge=${encodeURIComponent(concierge)}` : "/procurement/new"} variant="secondary">Customise instead</ButtonLink>
             <SubmitButton pendingLabel="Placing your order…">Place order for {gbp(pkg.price)}</SubmitButton>
           </div>
         </ActionForm>

@@ -11,6 +11,7 @@ import { CATEGORIES, cleanWeights, scoreQuotes, today, type Match, type PackageO
 import { notify } from "@/lib/procurement/notify";
 import { ActionError, getRepo, getTermsFile, type ProcurementRepo } from "@/lib/procurement/repo";
 import { linkFindingQuietly } from "@/lib/audit/link";
+import { linkConciergeQuietly } from "@/lib/concierge/run";
 import { linkRoadmapQuietly } from "@/lib/toolkit/link";
 import { requireCustomer, type Session } from "@/lib/session";
 
@@ -102,6 +103,8 @@ const SendSchema = z.object({
   findingId: id.nullable().optional(),
   /** Raised from a startup roadmap stage ("stage.service"): link the request to it. */
   roadmap: z.string().max(60).nullable().optional(),
+  /** Raised with "Let's fix this" from a concierge task: note the request on the task. */
+  concierge: z.string().max(40).nullable().optional(),
 });
 
 export async function createRequestAction(input: z.input<typeof SendSchema>): Promise<{ error?: string }> {
@@ -135,6 +138,7 @@ export async function createRequestAction(input: z.input<typeof SendSchema>): Pr
   }
   await linkFindingQuietly(session, p.data.findingId, requestId);
   await linkRoadmapQuietly(session, p.data.roadmap, requestId);
+  await linkConciergeQuietly(session, p.data.concierge, requestId);
   await notify.rfqSent({ id: requestId, title: scope.title, category: brief.category, quoteDeadline: p.data.quoteDeadline }, p.data.invites.map((i) => i.supplierId));
   redirect(`/procurement/requests/${requestId}?sent=${p.data.invites.length}`);
 }
@@ -142,7 +146,7 @@ export async function createRequestAction(input: z.input<typeof SendSchema>): Pr
 // ---------- Ordering a standard package, and awarding a quote ----------
 export async function orderPackageAction(_: FormState, form: FormData): Promise<FormState> {
   const { session, repo } = await customer();
-  const p = z.object({ packageId: id, acceptTerms: ticked, acceptEl: ticked, findingId: id.optional(), roadmap: z.string().max(60).optional() }).safeParse(Object.fromEntries(form));
+  const p = z.object({ packageId: id, acceptTerms: ticked, acceptEl: ticked, findingId: id.optional(), roadmap: z.string().max(60).optional(), concierge: z.string().max(40).optional() }).safeParse(Object.fromEntries(form));
   if (!p.success) return { error: firstIssue(p.error) };
   let requestId: string;
   try {
@@ -153,6 +157,7 @@ export async function orderPackageAction(_: FormState, form: FormData): Promise<
   }
   await linkFindingQuietly(session, p.data.findingId, requestId);
   await linkRoadmapQuietly(session, p.data.roadmap, requestId);
+  await linkConciergeQuietly(session, p.data.concierge, requestId);
   const r = await repo.getRequest(requestId);
   if (r?.awardedTo) await notify.awarded({ id: r.id, title: r.title, standard: true }, r.awardedTo);
   redirect(`/procurement/requests/${requestId}?ordered=1`);

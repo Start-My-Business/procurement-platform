@@ -17,6 +17,10 @@ async function Consent({ searchParams }: { searchParams: PageProps<"/health-audi
   if (session && !owner) return <Notice>The health audit is for customer businesses. Switch to your business account to run one.</Notice>;
   const current = owner ? await (await getAuditRepo(owner)).consent() : null;
   const procurement = session ? "/procurement/new" : orderDetailsHref("/procurement/new");
+  // The company name and website they came with (e.g. from the concierge), carried on to the search.
+  const carry = new URLSearchParams(
+    (["q", "w"] as const).flatMap((k) => (typeof sp[k] === "string" && sp[k].trim() ? [[k, sp[k].trim().slice(0, k === "q" ? 160 : 300)]] : []))
+  );
 
   return (
     <div className="space-y-5">
@@ -40,7 +44,7 @@ async function Consent({ searchParams }: { searchParams: PageProps<"/health-audi
       {current?.granted && (
         <Notice tone="good">
           You agreed on {formatDate(current.at.slice(0, 10))}.{" "}
-          <ButtonLink href="/health-audit/start" size="sm">
+          <ButtonLink href={`/health-audit/start${carry.size ? `?${carry}` : ""}`} size="sm">
             Continue to the audit
           </ButtonLink>
         </Notice>
@@ -59,6 +63,8 @@ async function Consent({ searchParams }: { searchParams: PageProps<"/health-audi
         <p className="text-[13px] text-muted">{AUDIT_CONSENT.footer}</p>
         {!current?.granted && (
           <ActionForm action={consentAction} className="flex flex-wrap gap-3 pt-2">
+            {typeof sp.q === "string" && <input type="hidden" name="q" value={sp.q.slice(0, 160)} />}
+            {typeof sp.w === "string" && <input type="hidden" name="w" value={sp.w.slice(0, 300)} />}
             <SubmitButton name="decision" value="agree" variant="brand" pendingLabel="Saving…">
               {AUDIT_CONSENT.agree}
             </SubmitButton>

@@ -27,6 +27,10 @@ export default function FrontDoor(props: PageProps<"/">) {
             <ChoiceError searchParams={props.searchParams} />
           </Suspense>
           <StageQuestion />
+          <Link href="/concierge" className="block rounded-xl border border-line px-4 py-3 hover:bg-tile">
+            <span className="block font-semibold">Not sure where to start? Talk it through with our AI concierge</span>
+            <span className="block text-[13px] text-muted">One question at a time. A free report and a plan, no account needed.</span>
+          </Link>
           <p className="text-sm text-muted">
             Already have an account?{" "}
             <Link href="/login" className="font-semibold text-ink underline underline-offset-2">

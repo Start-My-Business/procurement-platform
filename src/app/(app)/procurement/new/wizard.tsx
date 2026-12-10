@@ -29,8 +29,8 @@ const LIST_FIELDS = [
 type ListKey = (typeof LIST_FIELDS)[number][0];
 
 /** Started from a health audit finding: the brief is filled in and the request is linked to it. */
-/** Started from a health audit finding or a startup roadmap stage: details filled in, and the request linked back. */
-export type FromFinding = { findingId: string | null; roadmap?: string | null; source?: "audit" | "roadmap"; title: string; brief: Brief; packages: PackageOffer[] | null };
+/** Started from a health audit finding, a startup roadmap stage or a concierge task: details filled in, and the request linked back. */
+export type FromFinding = { findingId: string | null; roadmap?: string | null; concierge?: string | null; source?: "audit" | "roadmap" | "concierge"; title: string; brief: Brief; packages: PackageOffer[] | null };
 
 export function NewRequestWizard({ fromFinding }: { fromFinding?: FromFinding } = {}) {
   const [step, setStep] = useState(1);
@@ -38,7 +38,14 @@ export function NewRequestWizard({ fromFinding }: { fromFinding?: FromFinding } 
   const [packages, setPackages] = useState<PackageOffer[] | null>(fromFinding?.packages ?? null);
   const findingId = fromFinding?.findingId ?? null;
   const roadmap = fromFinding?.roadmap ?? null;
-  const back = findingId ? `?finding=${encodeURIComponent(findingId)}` : roadmap ? `?roadmap=${encodeURIComponent(roadmap)}` : "";
+  const concierge = fromFinding?.concierge ?? null;
+  const back = findingId
+    ? `?finding=${encodeURIComponent(findingId)}`
+    : roadmap
+      ? `?roadmap=${encodeURIComponent(roadmap)}`
+      : concierge
+        ? `?concierge=${encodeURIComponent(concierge)}`
+        : "";
   const [base, setBase] = useState<PackageOffer | null>(null);
   const [scope, setScope] = useState<DraftScope | null>(null);
   // The list fields are edited as text (one item per line) and turned into lists when used.
@@ -120,7 +127,7 @@ export function NewRequestWizard({ fromFinding }: { fromFinding?: FromFinding } 
       if (!scope) return;
       setError(null);
       const invites = matches.filter((m) => picks[m.supplierId]).map((m) => ({ supplierId: m.supplierId, fit: m.fit, reason: m.reason }));
-      const res = await createRequestAction({ brief, scope, packageId: base?.id ?? null, invites, quoteDeadline: deadline, message, findingId, roadmap });
+      const res = await createRequestAction({ brief, scope, packageId: base?.id ?? null, invites, quoteDeadline: deadline, message, findingId, roadmap, concierge });
       if (res?.error) setError(res.error);
     });
 
@@ -142,7 +149,7 @@ export function NewRequestWizard({ fromFinding }: { fromFinding?: FromFinding } 
 
       {fromFinding && (
         <Notice tone="brand">
-          {fromFinding.source === "roadmap" ? "From your startup roadmap" : "From your health audit"}: <b>{fromFinding.title}</b>. We’ve filled in the details; check them before you continue.
+          {fromFinding.source === "roadmap" ? "From your startup roadmap" : fromFinding.source === "concierge" ? "From your concierge plan" : "From your health audit"}: <b>{fromFinding.title}</b>. We’ve filled in the details; check them before you continue.
         </Notice>
       )}
       {note && <Notice>{note}</Notice>}

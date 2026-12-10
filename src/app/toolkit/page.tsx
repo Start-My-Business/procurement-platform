@@ -36,14 +36,14 @@ import { AdviceBox, AutoClaim, Checklist } from "./client";
 export const metadata: Metadata = { title: "Startup toolkit" };
 
 // ---------- onboarding (ai-toolkit.html: "Tell us about your business") ----------
-function Onboarding({ signedIn }: { signedIn: boolean }) {
+function Onboarding({ signedIn, idea }: { signedIn: boolean; idea?: string }) {
   return (
     <Card className="mx-auto max-w-2xl p-6">
       <h2 className="text-xl font-semibold">Tell us about your business</h2>
       <p className="mb-5 text-sm text-muted">Five quick questions. We use your answers to build a roadmap from idea to a running business.</p>
       <ActionForm action={startJourneyAction} className="space-y-5">
         <Field label="What is your business idea?" htmlFor="idea">
-          <Textarea id="idea" name="idea" rows={3} maxLength={500} required placeholder="e.g. A subscription box of locally roasted coffee for offices" />
+          <Textarea id="idea" name="idea" rows={3} maxLength={500} required placeholder="e.g. A subscription box of locally roasted coffee for offices" defaultValue={idea} />
         </Field>
         <Field label="What sector?" htmlFor="sector">
           <Select id="sector" name="sector" required defaultValue="">
@@ -313,10 +313,12 @@ async function JourneyView({ journey, links, session, wanted }: { journey: Journ
 async function Toolkit({ searchParams }: { searchParams: PageProps<"/toolkit">["searchParams"] }) {
   const tk = await toolkit();
   if (tk.notForYou) return <Notice>The startup toolkit is for businesses. Switch to your business account to use it.</Notice>;
-  const wanted = (await searchParams).stage;
+  const sp = await searchParams;
+  const wanted = sp.stage;
   if (!tk.journey) {
     if (tk.session && (await peekVisitorJourney())) return <AutoClaim />;
-    return <Onboarding signedIn={Boolean(tk.session)} />;
+    // From the concierge: start with their idea filled in.
+    return <Onboarding signedIn={Boolean(tk.session)} idea={typeof sp.idea === "string" ? sp.idea.slice(0, 500) : undefined} />;
   }
   return <JourneyView journey={tk.journey} links={tk.links} session={tk.session} wanted={typeof wanted === "string" ? wanted : null} />;
 }

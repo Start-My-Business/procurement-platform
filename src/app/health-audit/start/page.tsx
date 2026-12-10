@@ -19,7 +19,9 @@ async function Search({ searchParams }: { searchParams: PageProps<"/health-audit
   const { session, owner } = await auditViewer();
   if (session && !owner) return <Notice>The health audit is for customer businesses. Switch to your business account to run one.</Notice>;
   const repo = owner ? await getAuditRepo(owner) : null;
-  if (!repo || !(await repo.consent())?.granted) redirect("/health-audit/consent");
+  // Keep the company name and website (e.g. from the concierge) through the consent step.
+  const carry = new URLSearchParams(Object.entries({ q: str(sp.q).slice(0, 160), w: str(sp.w) }).filter(([, x]) => x));
+  if (!repo || !(await repo.consent())?.granted) redirect(`/health-audit/consent${carry.size ? `?${carry}` : ""}`);
 
   const j = (JURISDICTIONS as readonly string[]).includes(str(sp.j)) ? str(sp.j) : JURISDICTIONS[0];
   const q = str(sp.q).slice(0, 160);
