@@ -4,8 +4,9 @@ Where the build is up to. Each phase ends with: `npm run check` and `npm run bui
 rules have unit tests, new tables have RLS tests, the flow has been clicked through, and this
 file is updated. Then the phase stops for review. Open questions are in `docs/DECISIONS.md`.
 
-**Current status:** Phase 7 built, verified in demo mode and committed; stopped for review.
-Phases 0 to 6 are approved and committed. Nothing is **verified with real sign-in** yet (waiting for the Supabase project). (10 Dec 2026)
+**Current status:** Supplier database and quotations update (`docs/UPDATE_SUPPLIERS.md`): stage U1
+built, committed and deployed; waiting for review. The live database has every migration up to
+U1. Phases 0 to 7 are committed. Nothing is **verified with real sign-in** yet. (11 Dec 2026)
 
 ## Before Phase 0 (already in the repo)
 - [x] Next.js 16 app with Supabase sign-in by emailed link, and demo mode
@@ -561,7 +562,8 @@ the live database (10 Dec 2026).
 ## Phase 7: Accountant portal
 Status: **built, verified in demo mode and committed; stopped for review. Not verified with
 real sign-in or Companies House.** Decisions P7-1 to P7-11 and C24. Migration
-`20261217000000_accountant_portal.sql` is **not yet applied** to the live database. On the live
+`20261217000000_accountant_portal.sql` applied to the live database (10 Dec 2026), with practices
+switched off (`signed_off` false). On the live
 site, practices stay switched off until B6 is signed off (P7-5).
 
 **Done when:** no audit runs for a client without a consent record, and referred revenue is
@@ -627,3 +629,145 @@ attributed to the accountant. **Both met** (see Verified).
 - Someone already signed in to SMB isn't credited through a client link (P7-9).
 - The staff Practices page lists accountants from their accepted invitations, because staff
   can't read other people's profiles. Not yet tried against the live database.
+
+## Supplier database and quotations update (U1 to U6)
+The update described in `docs/UPDATE_SUPPLIERS.md` (11 Dec 2026). SMB becomes the only name a
+customer sees. Suppliers sit behind it in a staff-only supplier database, and customers get
+ready-priced quotations. It's built one stage at a time, like the phases. Each stage ends with
+`npm run check`, `npm run build`, its done-when test and this file updated, then stops for
+review. The product owner's answers are S1 to S7 in `docs/DECISIONS.md`.
+
+| Stage | What gets built | Done when | Status |
+|---|---|---|---|
+| **U1** Supplier table | One row per supplier service; source labels; service types; 30% markup and customer price; inline editing with history; filters | Staff can edit any cell, the change is saved with a new timestamp, and customers can't read any of it (database test) | built and deployed; waiting for review |
+| **U2** File import | Upload any file type, Claude extraction, preview with new and changed rows, confirm | A CSV, an Excel file, a PDF and a photo of a price list each import correctly after review | not started |
+| **U3** Mailbox sync | Connect the three uci-ltd.com mailboxes (Microsoft 365), scheduled checks, supplier-email filter, updates, price history and change alerts | A test email with a new price updates the row, keeps the old price in history, and alerts staff | not started |
+| **U4** Customer quotations | Split requests into services, match, one quotation per service, customer price, SMB service page fallback, supplier identity hidden on every customer screen, email and database rule | A request for "SEO and a logo" shows two quotations with only those services, and no customer screen or email contains a supplier's details | not started |
+| **U5** Supplier emails and Pending | Emails from sarah.knight@startmybusiness.com with Accept and Decline, Pending and Approved, approval email to the customer, 48-hour response deadline | A supplier clicks Accept, the customer's quotation becomes Approved and they get an email | not started |
+| **U6** Job board | Drag-and-drop board, priority order, supplier capacity, round robin by hand and automatic | A full or silent supplier's job passes to the next supplier, and the new supplier receives the email | not started |
+
+U1 comes first because everything else reads from the supplier table. U4 to U6 can't be fully
+tested until the table has real data, from imports (U2) or email (U3).
+
+### Where customers can see supplier details today (all change in U4)
+Found on 11 Dec 2026 by reading the code and the live database's rules. No customer can read a
+supplier's own price or the markup as a field anywhere. What leaks is names, the panel directory
+and free text the supplier writes.
+
+**Database rules and functions**
+- `suppliers`, policy "customers read approved suppliers": name, services, location, regulator,
+  notes, price band, typical days, ratings, KPIs, tier and job count.
+- `supplier_terms`, policy "customers read approved suppliers' terms", and the storage policy
+  "customers read supplier terms files" (`contracts` bucket): terms and engagement letters. These
+  name the supplier and usually give their address and contact details.
+- `quotes` ("customers read quotes on their requests"): `supplier_id` and the supplier's
+  free-text `notes`.
+- `request_invites` ("customers read invites on their requests"): `supplier_id`, fit and the AI's
+  reason, which can repeat the supplier's details.
+- `procurement_requests.awarded_to`, `milestones.supplier_note` and
+  `change_requests.description`: the awarded supplier's id and their free text.
+- `event_log` ("members and staff read events"): request, invite and milestone history is
+  logged against the customer's business, so customers can read `supplier_id`, fit, reason and
+  supplier notes there.
+- `package_offers(cat)`: returns `supplier_id` and `supplier_name` with each package.
+- `matchable_suppliers()`, `supplier_org()` and `supplier_eligible()`: anyone can call them,
+  including signed-out visitors. They return supplier ids and services, not names.
+
+**Screens**
+- Approved suppliers (`/procurement/suppliers`): the whole panel, with names, services, location,
+  regulator, price band and named ratings.
+- New request wizard: "Delivered by …" on packages; matched suppliers with name, fit and reason,
+  regulator, ratings, jobs and price band.
+- Package order page (`/procurement/new/order/[packageId]`): supplier name, ratings and terms.
+- Request page (`/procurement/requests/[id]`): the awarded supplier's name; the quotes table
+  with names, named track records and quote notes; the terms comparison; which suppliers were
+  asked, which declined and why; the supplier's milestone notes; change requests in the
+  supplier's own words.
+- Award page (`/procurement/requests/[id]/award/[supplierId]`): name and terms.
+- Requests tables (`/procurement`, `/procurement/requests`) and the dashboard's procurements
+  table: supplier name per job.
+- Dashboard Quality section: "Quality score by supplier" bars with supplier names, also saved in
+  `metric_snapshots`.
+- "Let SMB handle this" on an audit finding, and the toolkit's services: "Delivered by …" and
+  "By …".
+- The terms file route (`/files/terms/[id]`): any signed-in customer can download them.
+- Demo mode only: the demo bar lists the sample supplier personas.
+
+**Emails to customers**
+- `quoteReceived` names the supplier.
+- `changeRaised` (from a supplier) gives the supplier's change description, word for word.
+
+**Server actions and AI**
+- `matchSuppliersAction` sends every approved supplier's full record to the browser, not just
+  what's shown.
+- `listPackagesAction` returns supplier names for any service.
+- `explainQuotesAction`, `compareTermsAction` and the AI matching reason name suppliers and
+  summarise their terms and notes.
+
+**Free text that can carry a supplier price.** The supplier's change-request form suggests
+"e.g. Scope expanded. Proposing +£200.". That figure is in supplier prices, and the customer reads
+the text beside the marked-up price. Quote notes, milestone notes and terms documents can also
+contain anything the supplier types. U4 needs to stop passing supplier free text to customers
+unchecked, or have staff pass it on.
+
+### U1: Supplier table
+Status: **built, verified in demo mode, committed and deployed; waiting for review.** Migration
+`20261218000000_supplier_database.sql` applied to the live database on 11 Dec 2026: 26 rows
+copied in (6 with a package price, 20 services with no price yet). Decisions U1-1 to U1-9.
+
+- [x] `supplier_services`: one row per supplier service, with the service name and type,
+      description, price, currency, timeline, markup (30% by default) and customer price. The
+      database works out the customer price (price × (1 + markup), rounded to whole units), so
+      nobody can edit it. Each row also stores its source (Self-registered, File import, Email or
+      Added by staff) with the file name or email address, and when it was last updated, by whom
+      and how.
+- [x] Supplier name, email and phone stay on the supplier, so editing them on one row changes
+      every row for that supplier. Phone is new (`supplier_private.phone`).
+- [x] Self-registered suppliers' standard packages fill the table themselves. A new package adds a
+      row, and a supplier's price change updates the row and is logged as "by the supplier". A
+      service a supplier offers without a package gets a row with no price.
+- [x] History: one line per changed field (old value, new value, when, who and how), including
+      name, email and phone changes, row creation and removal. Nobody can edit or delete it,
+      staff included.
+- [x] Existing suppliers and packages were copied in when the table was added. Each row is
+      logged as "Copied in when the supplier table was added".
+- [x] Rules: SMB staff only. Customers, suppliers, accountants and signed-out visitors can't
+      read or change the table or its history. Customers still can't read any supplier price,
+      markup or contact details.
+- [x] The platform-wide default markup is now 30% (B1), no longer a 15% placeholder. Every demo
+      customer price has moved with it (for example £400 → £520).
+- [x] Staff page `/staff/supplier-database` ("Supplier database" in the staff menu):
+      - search, filters (service type, source, supplier, currency) and sortable columns;
+      - inline editing of every cell: Enter or leaving the field saves, Escape cancels;
+      - hover or focus on a row shows its source and last update;
+      - "Add a supplier service", which works out the service type from the name;
+      - a page per row with its details, full history and Remove.
+- [x] Demo mode: two labelled sample suppliers show the File import and Email sources beside the
+      existing sample panel.
+
+**Tests.**
+- `supabase/tests/supplier-database.test.ts`: 27 database tests. They cover the copy-in, who can
+  read and write what, the timestamp and per-field history on every kind of cell, the customer
+  price, package sync, contact history, removal and history that can't be changed.
+- `src/lib/supplier-db/domain.test.ts`: 25 unit tests. They cover parsing each cell, service-type
+  detection, filters, sorting and describing history lines.
+- The Phase 1 database tests' expected prices moved from 15% to 30%.
+- `npm run check`: 27 files, 550 tests pass. `npm run build` passes.
+
+**Walk-throughs (demo build, port 3100, every key blanked):** U1 17/17, Phase 1 34/34, Phase 2 19/19,
+Phase 3 22/22, Phase 4 20/20, Phase 5 13/13, Phase 6 24/24, Phase 7 25/25, SEO 19/19. The U1 walk
+covers filters, search and sorting; editing each kind of cell, including a refused value and
+Escape; supplier-wide name, email and phone changes; history; adding and removing a row; a
+supplier's own price change; light and dark screens; and that customers, suppliers, accountants
+and visitors can't open the page.
+
+**Known behaviour to review.**
+- If staff change the service type of a self-registered supplier's row, the row stays. It isn't
+  recreated under the old type.
+- A supplier's later package price change overwrites a staff edit to that row's price. Both are in
+  the history.
+- The 30% change affects every customer price shown in the procurement flow, not only the new
+  table.
+- The walks earlier today ran once with the live Claude and Resend keys. A few real Claude calls
+  were made, and Resend will have refused the emails, which went to example addresses from an
+  unverified domain. The walk runner now blanks every key.

@@ -218,8 +218,8 @@ export const formatDate = (iso: string | null | undefined) => {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // ---------- markup (mirrors the database functions; docs/DECISIONS.md P1-1) ----------
-/** The placeholder platform markup, until SMB decides (B1). Staff change it in the console. */
-export const PLACEHOLDER_MARKUP_PCT = 15;
+/** The platform markup when no rule is more specific (docs/DECISIONS.md B1: 30%, decided 11 Dec 2026). Staff change it in the console. */
+export const DEFAULT_MARKUP_PCT = 30;
 
 export type MarkupRule = { id: string; supplierId: string | null; category: string | null; percent: number; isPlaceholder: boolean; note: string | null };
 
@@ -229,7 +229,7 @@ export function markupFor(rules: MarkupRule[], supplierId: string, category: str
     rules.find((r) => r.supplierId === supplierId)?.percent ??
     rules.find((r) => !r.supplierId && r.category === category)?.percent ??
     rules.find((r) => !r.supplierId && !r.category)?.percent ??
-    PLACEHOLDER_MARKUP_PCT
+    DEFAULT_MARKUP_PCT
   );
 }
 /** Customer price: supplier price plus markup, to the nearest pound. */

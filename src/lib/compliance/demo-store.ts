@@ -322,3 +322,13 @@ export function demoCompliance(session: Session) {
 
   return { supplier: supplierRepo, staff: staffRepo, file };
 }
+
+/** Demo mode's supplier_private.contact_email, for the staff supplier table (stage U1). */
+export function demoContactEmail(supplierId: string): string | null {
+  state();
+  return priv(supplierId).contactEmail;
+}
+export function demoUpdateContactEmail(supplierId: string, email: string | null) {
+  state();
+  priv(supplierId).contactEmail = email;
+}

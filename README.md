@@ -97,9 +97,10 @@ src/
                               packages, fee and terms, compliance documents, Code of Conduct,
                               performance (KPI targets)
     staff/                    Staff console: supplier compliance (list, and [id]/ to verify,
-                              approve, suspend), customer monitoring, health audits, practices
-                              (add, invite accountants, referred revenue), requests, packages,
-                              markup, event log, email outbox
+                              approve, suspend), the supplier database (one row per supplier
+                              service, edited in place, with each row's history), customer
+                              monitoring, health audits, practices (add, invite accountants,
+                              referred revenue), requests, packages, markup, event log, outbox
     files/terms/[id]/         Serves a supplier's terms PDF to people allowed to read it
     files/compliance/[id]/    Serves a compliance document to its supplier and to staff
     api/cron/compliance/      Daily expiry reminders and audit clean-up (needs CRON_SECRET)
@@ -171,6 +172,9 @@ src/
                               client is up to, who may be checked, ranking, referral totals
     practice/repo.ts, run.ts  Practices, clients, consent links, health checks, referrals:
                               Supabase and demo; the batch run and the Companies House match
+    supplier-db/domain.ts     The staff supplier table: customer price, currencies, checking an
+                              edited cell, guessing the service type, filters, history wording
+    supplier-db/repo.ts       The supplier table and its history: Supabase and demo (staff only)
     platform/domain.ts        Organisation types, the front-door answer, where each person lands
     platform/repo.ts          Customer profile, supplier entry, events, consents, staff lists
     email/                    Sending email: Resend, or a log-only outbox without a key
@@ -196,6 +200,9 @@ supabase/
                               withdrawal, joining, referred revenue
   tests/startup-toolkit.test.ts The startup roadmap: who starts, reads and changes it, and
                               linking only the business's own requests
+  tests/supplier-database.test.ts The supplier table: staff only, every change timestamped and
+                              kept in a history nobody can edit, rows kept in step with
+                              suppliers' own packages, the 30% default markup
   seed.sql                    Sample (placeholder) suppliers
   dev-roles.sql               Make your own sign-ins staff, supplier and customer
 ```
@@ -212,7 +219,8 @@ supabase/
   panel entry; staff see everything. `supabase/tests/rls.test.ts` checks this against a real
   Postgres engine (PGlite, in memory) on every `npm run check`.
 - **Customers never see supplier prices or the markup.** Supplier prices and markup rules live
-  in separate tables customers can't read. Customers can only read procurement tables; every
+  in separate tables customers can't read. The supplier database (`supplier_services` and its
+  history) is staff-only: no customer, supplier, practice or visitor can read any of it. Customers can only read procurement tables; every
   change (quote, award, milestone, change request, sign-off) goes through a database function
   that checks who is acting and what state the request is in. Suppliers read their requests
   through `supplier_work()`, which returns their own prices only.

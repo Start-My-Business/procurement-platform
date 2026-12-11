@@ -13,7 +13,7 @@ import {
   engagementWording,
   markupFor,
   needsEngagementLetter,
-  PLACEHOLDER_MARKUP_PCT,
+  DEFAULT_MARKUP_PCT,
   signOffRating,
   termsWording,
   today,
@@ -82,7 +82,7 @@ const iso = (daysFromNow: number) => new Date(Date.now() + daysFromNow * 864e5).
 function seed() {
   const t = today();
   const rules: MarkupRule[] = [
-    { id: "mk-platform", supplierId: null, category: null, percent: PLACEHOLDER_MARKUP_PCT, isPlaceholder: true, note: "PLACEHOLDER until SMB sets the markup (docs/DECISIONS.md B1)." },
+    { id: "mk-platform", supplierId: null, category: null, percent: DEFAULT_MARKUP_PCT, isPlaceholder: false, note: "Default markup: 30% (docs/DECISIONS.md B1, 11 Dec 2026)." },
   ];
   const terms: DTerms[] = [
     {
@@ -277,6 +277,8 @@ const clone = <T,>(v: T): T => structuredClone(v);
 
 /** The whole panel, including pending applicants. Platform demo data adds to it. */
 export const demoSupplierList = () => store().suppliers;
+/** The demo panel's packages, for the staff supplier table (stage U1). Not a copy: callers mustn't change them. */
+export const demoPackageList = () => store().packages;
 
 const fail = (msg: string): never => {
   throw new ActionError(msg);

@@ -77,7 +77,7 @@ describe("money and markup", () => {
     expect(markupFor(rules, "a", "SEO")).toBe(20);
     expect(markupFor(rules, "b", "SEO")).toBe(12);
     expect(markupFor(rules, "b", "Logo design")).toBe(15);
-    expect(markupFor([], "b", "Logo design")).toBe(15);
+    expect(markupFor([], "b", "Logo design")).toBe(30); // the default (B1)
   });
 
   it("converts a change request price into the other side's prices", () => {

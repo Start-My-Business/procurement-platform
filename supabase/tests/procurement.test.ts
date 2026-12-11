@@ -37,9 +37,9 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("markup", () => {
-  it("starts as a 15% placeholder that only staff can change", async () => {
+  it("starts at the 30% default (B1) and only staff can change it", async () => {
     const [r] = await as(STAFF, "select percent::float as p, is_placeholder from markup_rules where supplier_id is null and category is null");
-    expect(r).toEqual({ p: 15, is_placeholder: true });
+    expect(r).toEqual({ p: 30, is_placeholder: false });
     await expect(as(SUP1, "update markup_rules set percent = 0")).resolves.toHaveLength(0);
     expect(await as(SUP1, "update markup_rules set percent = 0 returning id")).toHaveLength(0);
     await expect(as(SUP1, "insert into markup_rules (supplier_id, percent) values ($1, 1)", [sup.sup1])).rejects.toThrow(DENIED);
@@ -52,8 +52,8 @@ describe("markup", () => {
 
   it("is shown to the supplier it applies to, and staff can set one for them", async () => {
     await as(STAFF, "insert into markup_rules (supplier_id, percent) values ($1, 20)", [sup.sup2]);
-    expect((await as(SUP2, "select percent::float as p from markup_rules order by p")).map((r) => r.p)).toEqual([15, 20]);
-    expect((await as(SUP1, "select percent::float as p from markup_rules")).map((r) => r.p)).toEqual([15]);
+    expect((await as(SUP2, "select percent::float as p from markup_rules order by p")).map((r) => r.p)).toEqual([20, 30]);
+    expect((await as(SUP1, "select percent::float as p from markup_rules")).map((r) => r.p)).toEqual([30]);
   });
 });
 
@@ -92,7 +92,7 @@ describe("standard packages", () => {
     expect(await as(CUST, "select * from standard_packages")).toHaveLength(0);
     const offers = await as(CUST, "select * from package_offers('Logo design')");
     expect(offers).toHaveLength(1);
-    expect(Number(offers[0].customer_price)).toBe(460);
+    expect(Number(offers[0].customer_price)).toBe(520);
     expect(offers[0].sample).toBe(true);
     expect(offers[0].supplier_name).toBe("Gamma Design");
     expect(Object.keys(offers[0])).not.toContain("supplier_price");
@@ -148,7 +148,7 @@ describe("Path A: ordering a standard package", () => {
     const [{ id }] = await as<{ id: string }>(CUST, "select public.order_package($1, $2, true, false) as id", [org.cust, ids.pkg]);
     ids.order = id;
     const r = await one(as(CUST, "select status, scope_type, awarded_price::float as price, baseline_price::float as base, finish_date - start_date as days from procurement_requests where id = $1", [id]));
-    expect(r).toEqual({ status: "underway", scope_type: "standard", price: 483, base: 483, days: 7 });
+    expect(r).toEqual({ status: "underway", scope_type: "standard", price: 546, base: 546, days: 7 });
     expect(await as(CUST, "select label from milestones where request_id = $1 order by position", [id])).toEqual([{ label: "Three concepts" }, { label: "Final files" }]);
     const acc = await one(as(CUST, "select wording from request_terms_acceptances where request_id = $1", [id]));
     expect(acc.wording).toBe("I confirm I have read and accept the supplier's terms of business (v1.0)");
@@ -162,7 +162,7 @@ describe("Path A: ordering a standard package", () => {
   it("gives the supplier the job in supplier prices, and the customer never sees them", async () => {
     const work = await as<{ w: Row }>(SUP1, "select w from supplier_work() w");
     const job = work.find((x) => x.w.id === ids.order)!.w.job as Row;
-    expect(job).toMatchObject({ customerName: "Alpha Cafe", supplierPrice: 420, customerPrice: 483, markupPct: 15 });
+    expect(job).toMatchObject({ customerName: "Alpha Cafe", supplierPrice: 420, customerPrice: 546, markupPct: 30 });
     expect(await as(CUST, "select * from job_pricing")).toHaveLength(0);
   });
 });
@@ -195,7 +195,7 @@ describe("Paths B and C: requests for quotes", () => {
     const r = await one(as(CUST, "select status, scope_type, base from procurement_requests where id = $1", [id]));
     expect(r.status).toBe("quotes");
     expect(r.scope_type).toBe("custom");
-    expect(r.base).toMatchObject({ name: "Starter logo", price: 483 });
+    expect(r.base).toMatchObject({ name: "Starter logo", price: 546 });
   });
 
   it("are seen only by the invited suppliers, without the budget", async () => {
@@ -219,7 +219,7 @@ describe("Paths B and C: requests for quotes", () => {
 
   it("show customers the customer price (with each supplier's markup) and never the supplier price", async () => {
     const quotes = await as(CUST, "select * from quotes where request_id = $1 order by customer_price", [ids.req]);
-    expect(quotes.map((q) => Number(q.customer_price))).toEqual([540, 575]); // 450 + 20%, 500 + 15%
+    expect(quotes.map((q) => Number(q.customer_price))).toEqual([540, 650]); // 450 + 20%, 500 + 30%
     for (const q of quotes) expect(Object.keys(q).join()).not.toMatch(/supplier_price|markup/);
     for (const t of SUPPLIER_PRICE_TABLES) expect(await as(CUST, `select * from ${t}`), t).toHaveLength(0);
   });
@@ -246,7 +246,7 @@ describe("Paths B and C: requests for quotes", () => {
   it("award one quote: baselines set, the others not selected, the job starts", async () => {
     await as(CUST, "select public.award_request($1, $2, true, false)", [ids.req, sup.sup1]);
     const r = await one(as(CUST, "select status, awarded_price::float as p, baseline_price::float as b, finish_date = baseline_finish_date as same from procurement_requests where id = $1", [ids.req]));
-    expect(r).toEqual({ status: "underway", p: 575, b: 575, same: true });
+    expect(r).toEqual({ status: "underway", p: 650, b: 650, same: true });
     expect((await as(CUST, "select status from request_invites where request_id = $1 order by status", [ids.req])).map((i) => i.status)).toEqual(["Awarded", "Not selected"]);
     expect(await as(CUST, "select * from milestones where request_id = $1", [ids.req])).toHaveLength(3);
     await expect(as(CUST, "select public.award_request($1, $2, true, true)", [ids.req, sup.sup2])).rejects.toThrow(/not open/);
@@ -331,7 +331,7 @@ describe("change control", () => {
   it("a supplier's change is priced for the customer with the job's markup, and only the customer answers it", async () => {
     const [{ id }] = await as<{ id: string }>(SUP1, "select public.raise_change($1, 'Extra brand guidelines page', 600, current_date + 15) as id", [ids.req]);
     ids.chg = id;
-    expect(await one(as(CUST, "select new_customer_price::float as p from change_requests where id = $1", [id]))).toEqual({ p: 690 });
+    expect(await one(as(CUST, "select new_customer_price::float as p from change_requests where id = $1", [id]))).toEqual({ p: 780 });
     await expect(as(SUP1, "select public.respond_change($1, true)", [id])).rejects.toThrow(/other side/);
     await expect(as(OTHER, "select public.respond_change($1, true)", [id])).rejects.toThrow(DENIED);
     await expect(as(SUP1, "select public.raise_change($1, 'Another', 700)", [ids.req])).rejects.toThrow(/already have/);
@@ -340,17 +340,17 @@ describe("change control", () => {
   it("approved: the customer price, supplier price and finish date all move", async () => {
     await as(CUST, "select public.respond_change($1, true)", [ids.chg]);
     const r = await one(as(CUST, "select awarded_price::float as p, baseline_price::float as b, finish_date - current_date as d from procurement_requests where id = $1", [ids.req]));
-    expect(r).toEqual({ p: 690, b: 575, d: 15 });
+    expect(r).toEqual({ p: 780, b: 650, d: 15 });
     expect(await one(as(SUP1, "select supplier_price::float as sp, baseline_supplier_price::float as b from job_pricing where request_id = $1", [ids.req]))).toEqual({ sp: 600, b: 500 });
   });
 
   it("a customer's change is shown to the supplier in supplier prices; rejecting keeps the baselines", async () => {
-    const [{ id }] = await as<{ id: string }>(CUST, "select public.raise_change($1, 'Drop the colours page', 644) as id", [ids.req]);
+    const [{ id }] = await as<{ id: string }>(CUST, "select public.raise_change($1, 'Drop the colours page', 728) as id", [ids.req]);
     const job = (await as<{ w: Row }>(SUP1, "select w from supplier_work() w")).map((x) => x.w).find((w) => w.id === ids.req)!.job as Row;
     expect((job.changes as Row[]).find((c) => c.id === id)).toMatchObject({ raisedBy: "customer", newPrice: 560, status: "pending" });
     await expect(as(CUST, "select public.respond_change($1, false)", [id])).rejects.toThrow(/other side/);
     await as(SUP1, "select public.respond_change($1, false)", [id]);
-    expect(await one(as(CUST, "select awarded_price::float as p from procurement_requests where id = $1", [ids.req]))).toEqual({ p: 690 });
+    expect(await one(as(CUST, "select awarded_price::float as p from procurement_requests where id = $1", [ids.req]))).toEqual({ p: 780 });
     await expect(as(SUP1, "select public.respond_change($1, true)", [id])).rejects.toThrow(/already been answered/);
   });
 });

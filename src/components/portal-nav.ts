@@ -72,6 +72,7 @@ export const STAFF_NAV: NavItem[] = [
     children: [
       { label: "Overview", href: "/staff" },
       { label: "Suppliers", href: "/staff/suppliers" },
+      { label: "Supplier database", href: "/staff/supplier-database" },
       { label: "Customers", href: "/staff/customers" },
       { label: "Requests", href: "/staff/requests" },
       { label: "Standard packages", href: "/staff/packages" },
