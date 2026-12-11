@@ -123,7 +123,7 @@ export function ImportForm({ demo, claude }: { demo: boolean; claude: boolean })
           <Input ref={supplierRef} id="supplierName" name="supplierName" maxLength={120} autoComplete="off" />
         </Field>
         {!claude && (
-          <Notice tone="warn">Claude isn’t connected, so only price lists laid out as a table with clear column headings can be read: Excel, CSV, and PDFs or emails with a table in them. Name the columns Supplier, Service, Price, Currency and Timeline. Photos and scans can’t be read.</Notice>
+          <Notice tone="warn">Claude isn’t connected, so only price lists laid out as a table can be read: Excel, CSV, and PDFs or emails with a table in them. The columns are worked out from their headings and what’s in them; Supplier, Service, Price, Currency and Timeline are clearest. Photos and scans can’t be read.</Notice>
         )}
         <Button type="submit" disabled={pending}>{pending ? "Reading…" : "Read the file"}</Button>
         {step && <p role="status" aria-live="polite" className="text-sm text-muted">{step}</p>}

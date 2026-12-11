@@ -48,13 +48,41 @@ const MAX_TEXT = 150_000;
 
 const damaged = (what: string) => new ActionError(`That file couldn’t be read. Check it’s a real ${what} file that opens on your computer, and try again.`);
 
-/** UTF-8, or Windows' Western encoding for older CSV exports. */
-function decode(bytes: Buffer): string {
+/**
+ * UTF-8; UTF-16, which Excel's "Unicode text" and some reporting tools save; or Windows' Western
+ * encoding for older CSV exports.
+ */
+export function decode(bytes: Buffer): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes.subarray(2));
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes.subarray(2));
+  // UTF-16 with no marker: text in Western letters has a zero in every other byte.
+  const head = bytes.subarray(0, 400);
+  let oddZeros = 0;
+  let evenZeros = 0;
+  head.forEach((b, i) => {
+    if (b !== 0) return;
+    if (i % 2) oddZeros++;
+    else evenZeros++;
+  });
+  if (head.length >= 8 && oddZeros > head.length / 4 && evenZeros < head.length / 20) return new TextDecoder("utf-16le").decode(bytes);
+  if (head.length >= 8 && evenZeros > head.length / 4 && oddZeros < head.length / 20) return new TextDecoder("utf-16be").decode(bytes);
   try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/^﻿/, "");
   } catch {
     return new TextDecoder("windows-1252").decode(bytes);
   }
+}
+
+/** The separator a CSV uses: whichever of tab, semicolon and comma is most common in its first line, outside quotes. */
+export function csvSeparator(text: string): "," | ";" | "\t" {
+  const first = (text.split(/\r?\n/, 1)[0] ?? "").replace(/"[^"]*"/g, "");
+  const count = (c: string) => first.split(c).length - 1;
+  const tabs = count("\t");
+  const semis = count(";");
+  const commas = count(",");
+  if (tabs && tabs >= semis && tabs >= commas) return "\t";
+  if (semis > commas) return ";";
+  return ",";
 }
 
 export async function readFile(kind: FileKind, bytes: Buffer): Promise<ReadFile> {
@@ -63,7 +91,7 @@ export async function readFile(kind: FileKind, bytes: Buffer): Promise<ReadFile>
     case "text": {
       const text = decode(bytes);
       if (kind === "text" && !/[,;\t]/.test(text.split(/\r?\n/, 1)[0] ?? "")) return { kind: "text", text: text.slice(0, MAX_TEXT) };
-      return { kind: "table", sheets: [{ name: "Sheet 1", rows: splitCsv(text) }] };
+      return { kind: "table", sheets: [{ name: "Sheet 1", rows: splitCsv(text, csvSeparator(text)) }] };
     }
     case "xlsx": {
       if (bytes.subarray(0, 2).toString("latin1") !== "PK") throw damaged("Excel");

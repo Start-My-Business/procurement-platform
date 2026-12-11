@@ -208,6 +208,7 @@ Decisions made while building each stage are added below as U1-1, U2-1 and so on
 | U2-7 | **Changes made while the preview is open.** | A row someone changes after the preview was made is skipped, not overwritten, and the confirmation says which. | default in use |
 | U2-8 | **Markup on imported rows.** | 30%, like rows staff add (B1). Staff change it per row. | default in use |
 | U2-9 | **Rules before Claude for PDFs.** | A PDF or email whose prices are a table with headings is read by the rules, even when Claude is connected: it's free, the same every time, and works when Claude can't be reached. Claude reads it only when the rules find no such table. A one-supplier PDF with no supplier column takes the supplier from its first line, and the preview says so. Scanned PDFs and photos still need Claude (reading text from pictures without Claude would need an OCR library; not added). | default in use |
+| U2-10 | **Spreadsheets with unclear columns.** | Known headings first (exact, then a heading containing a word such as "fee" or "service"); then Claude; then the rules, from what's in each column. A column counts as the price only if most of its cells look like money (£, €, $, a currency code or POA), so plain numbers such as counts or codes aren't taken as prices. When the columns were worked out from the cells, the preview names each one so staff can check. | default in use |
 
 ## Conflicts between the references, the spec and the code
 

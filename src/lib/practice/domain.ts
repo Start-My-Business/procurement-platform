@@ -46,8 +46,11 @@ const COLUMNS: Record<keyof Omit<ImportRow, "line" | "badNumber">, string[]> = {
   website: ["website", "web", "url", "web address", "site"],
 };
 
-/** Splits CSV text into rows of cells. Handles quotes, commas and line breaks inside quotes. */
-export function splitCsv(text: string): string[][] {
+/**
+ * Splits CSV text into rows of cells. Handles quotes, commas and line breaks inside quotes. Cells
+ * split on commas, semicolons and tabs alike, unless one separator is given.
+ */
+export function splitCsv(text: string, sep?: "," | ";" | "\t"): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -64,7 +67,7 @@ export function splitCsv(text: string): string[][] {
     } else if (ch === '"' && cell.trim() === "") {
       quoted = true;
       cell = "";
-    } else if (ch === "," || ch === ";" || ch === "\t") {
+    } else if (sep ? ch === sep : ch === "," || ch === ";" || ch === "\t") {
       row.push(cell);
       cell = "";
     } else if (ch === "\n" || ch === "\r") {

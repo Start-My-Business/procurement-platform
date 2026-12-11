@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { emailText } from "./email-text";
 import { findColumns, rowsFromTable, type FileKind } from "./import";
 import { supplierFromTop, tableFromLayout } from "./layout-table";
-import { readFile } from "./read-file";
+import { csvSeparator, decode, readFile } from "./read-file";
 
 const sample = (name: string) => readFileSync(join(process.cwd(), "src/lib/supplier-db/samples", name));
 const tableRows = async (kind: FileKind, name: string) => {
@@ -105,5 +105,26 @@ describe("saved emails", () => {
     ].join("\n");
     expect(emailText(raw)).toContain("See attached.");
     expect(emailText(raw)).not.toContain("JVBERi0");
+  });
+});
+
+describe("text encodings and separators", () => {
+  const list = "Service\tPrice\nBrochure website\t£1,800\nLogo; two options\t£350\n";
+  const utf16 = (s: string, bom: boolean) => Buffer.concat([bom ? Buffer.from([0xff, 0xfe]) : Buffer.alloc(0), Buffer.from(s, "utf16le")]);
+
+  it("reads a tab-separated list saved as UTF-16, keeping commas and semicolons in cells", async () => {
+    for (const bom of [true, false]) {
+      const r = await readFile("csv", utf16(list, bom));
+      if (r.kind !== "table") throw new Error("expected a table");
+      expect(r.sheets[0].rows.slice(0, 3)).toEqual([["Service", "Price"], ["Brochure website", "£1,800"], ["Logo; two options", "£350"]]);
+    }
+  });
+
+  it("picks the separator from the first line, and drops a UTF-8 marker", () => {
+    expect(csvSeparator("a\tb,c\n")).toBe("\t");
+    expect(csvSeparator("a;b;c\n1,5;2;3")).toBe(";");
+    expect(csvSeparator('"Smith; Jones",b\n')).toBe(",");
+    expect(decode(Buffer.from("\uFEFFService,Price", "utf8"))).toBe("Service,Price");
+    expect(decode(Buffer.from([0x50, 0x72, 0x69, 0x63, 0x65, 0x20, 0xa3, 0x35]))).toBe("Price £5"); // Windows Western
   });
 });

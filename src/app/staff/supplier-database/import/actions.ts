@@ -19,6 +19,8 @@ import {
   canImport,
   fileKind,
   findColumns,
+  guessColumns,
+  hasPrices,
   MAX_FILE_BYTES,
   parsePrice,
   planImport,
@@ -112,22 +114,33 @@ export async function readImportAction(_: ImportState, form: FormData): Promise<
     let tooMany = false;
     const notes: string[] = [];
     if (read.kind === "table") {
+      const several = read.sheets.length > 1;
       for (const sheet of read.sheets) {
+        if (!sheet.rows.some((row) => row.some((c) => c != null && String(c).trim() !== ""))) continue;
+        // Known headings first; then Claude, from the headings and the values; then the rules again,
+        // from what's in each column. Columns can be missing or in any order.
         let cols = findColumns(sheet.rows);
-        if (!cols && sheet.rows.length) {
-          cols = await mapColumns(tableSample(sheet.rows));
-          if (cols) readBy = "claude";
+        let claude: Awaited<ReturnType<typeof mapColumns>> = null;
+        if (!cols) {
+          claude = await mapColumns(tableSample(sheet.rows));
+          if (claude && claude !== "unavailable") {
+            cols = claude;
+            readBy = "claude";
+          }
+        }
+        if (!cols && (cols = guessColumns(sheet.rows))) {
+          notes.push(`${several ? `On “${sheet.name}”, the` : "The"} columns were worked out from what’s in them: ${columnList(sheet.rows, cols)}. Check the rows before you import them.`);
         }
         if (!cols) {
-          if (sheet.rows.some((row) => row.some((c) => c != null && String(c).trim() !== ""))) {
-            notes.push(
-              read.sheets.length > 1
-                ? `The sheet “${sheet.name}” was skipped: its columns weren’t clear.`
-                : isAiEnabled
-                  ? "The columns weren’t clear. Name them Supplier, Service, Price, Currency and Timeline, and try again."
-                  : "The columns weren’t clear. Name them Supplier, Service, Price, Currency and Timeline, and try again. (With Claude connected, other headings can be worked out.)"
-            );
-          }
+          const noPrices = !hasPrices(sheet.rows);
+          const why = noPrices
+            ? "No prices were found, so it doesn’t look like a supplier price list."
+            : claude === "unavailable"
+              ? "The columns weren’t clear, and Claude isn’t available right now to work them out."
+              : "The columns weren’t clear.";
+          if (several) notes.push(`The sheet “${sheet.name}” was skipped. ${why}`);
+          else if (noPrices) notes.push(`No prices were found in this file, so it doesn’t look like a supplier price list. Check you chose the right file: it needs a column of prices, such as £450.`);
+          else notes.push(`${why} Name the columns Supplier, Service, Price, Currency and Timeline, and try again.`);
           continue;
         }
         const got = rowsFromTable(sheet.rows, cols, { supplierName: supplierName.data });
@@ -163,6 +176,29 @@ export async function readImportAction(_: ImportState, form: FormData): Promise<
   } catch (e) {
     return fail(e);
   }
+}
+
+const FIELD_WORD: Partial<Record<keyof TableColumns["map"], string>> = {
+  supplierName: "the supplier",
+  serviceName: "the service",
+  price: "the price",
+  description: "the description",
+  email: "the email",
+  phone: "the phone",
+  timeline: "the timeline",
+};
+
+/** “Item” is the service, “Amount” the price: for the note when columns were worked out from their contents. */
+function columnList(table: Cell[][], cols: TableColumns): string {
+  const head = cols.headerRow >= 0 ? table[cols.headerRow] ?? [] : [];
+  return (Object.entries(cols.map) as [keyof TableColumns["map"], number][])
+    .filter(([f]) => FIELD_WORD[f])
+    .sort((a, b) => a[1] - b[1])
+    .map(([f, i]) => {
+      const name = String(head[i] ?? "").trim();
+      return `${name ? `“${name.slice(0, 40)}”` : `column ${i + 1}`} is ${FIELD_WORD[f]}`;
+    })
+    .join(", ");
 }
 
 /**

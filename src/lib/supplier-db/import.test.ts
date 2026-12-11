@@ -4,6 +4,8 @@ import {
   countKinds,
   fileKind,
   findColumns,
+  guessColumns,
+  hasPrices,
   normaliseName,
   parseCurrency,
   parsePrice,
@@ -266,5 +268,58 @@ describe("what gets saved", () => {
         service: { service_name: "Logo design", service_type: "Logo design", description: null, price: 300, currency: "GBP", timeline: "1 week", markup_pct: 30 },
       },
     ]);
+  });
+});
+
+describe("columns with unusual headings, or none", () => {
+  it("reads headings that contain a known word", () => {
+    expect(findColumns([["Company", "Service offered", "Monthly fee (£)", "Service description"]])).toEqual({
+      headerRow: 0,
+      map: { supplierName: 0, serviceName: 1, price: 2, description: 3 },
+      currency: "GBP",
+    });
+  });
+
+  it("works out the columns from what's in them, in any order, some missing", () => {
+    const table = [
+      ["Who", "Cost to us", "Thing", "Notes", "Contact"],
+      ["Verity Accounts (sample)", "£150", "VAT returns", "Quarterly returns filed with HMRC, including the checks", "hello@verity.example"],
+      ["Verity Accounts (sample)", "from £220", "Self-assessment", "One personal tax return a year, with a call to go through it", "hello@verity.example"],
+      ["Harbour Legal (sample)", "£400", "Shareholder agreement", "For two to four shareholders, with one round of changes", "team@harbour.example"],
+    ];
+    const cols = guessColumns(table)!;
+    expect(cols.headerRow).toBe(0);
+    expect(cols.map).toEqual({ price: 1, email: 4, serviceName: 2, supplierName: 0, description: 3 });
+    expect(rowsFromTable(table, cols).rows.map((r) => [r.supplierName, r.serviceName, r.price])).toEqual([
+      ["Verity Accounts (sample)", "VAT returns", 150],
+      ["Verity Accounts (sample)", "Self-assessment", 220],
+      ["Harbour Legal (sample)", "Shareholder agreement", 400],
+    ]);
+  });
+
+  it("reads a table with no heading row at all", () => {
+    const table = [
+      ["Logo design", "£300", "1 week"],
+      ["Brand guide", "£500", "2 weeks"],
+    ];
+    const cols = guessColumns(table)!;
+    expect(cols).toEqual({ headerRow: -1, map: { price: 1, timeline: 2, serviceName: 0 }, currency: null });
+    expect(rowsFromTable(table, cols).rows.map((r) => [r.serviceName, r.price, r.timeline])).toEqual([
+      ["Logo design", 300, "1 week"],
+      ["Brand guide", 500, "2 weeks"],
+    ]);
+  });
+
+  it("doesn't take a report of codes and links for a price list", () => {
+    const report = [
+      ["Link type", "Source URL", "Source HTTP status code", "Target URL", "Target HTTP status code", "Anchor"],
+      ["Href link", "https://example.com/a", "200", "https://example.org/b", "404", "Read more"],
+      ["Href link", "https://example.com/c", "200", "https://example.org/d", "403", "Our guide"],
+    ];
+    expect(findColumns(report)).toBeNull();
+    expect(guessColumns(report)).toBeNull();
+    expect(hasPrices(report)).toBe(false);
+    expect(hasPrices([["Item", "Amount"]])).toBe(true);
+    expect(hasPrices([["Logo", "£300"]])).toBe(true);
   });
 });

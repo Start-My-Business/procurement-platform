@@ -181,6 +181,22 @@ const HEADINGS: [ImportField, RegExp][] = [
   ["supplierName", /^(supplier|suppliers|supplier name|company|company name|business|business name|vendor|provider|agency|firm|contractor|partner)$/],
 ];
 
+/**
+ * When no heading matches exactly: a heading containing one of these words, such as "Monthly fee"
+ * or "Service offered". Checked in this order, so "Service description" is a description.
+ */
+const HEADING_WORDS: [ImportField, RegExp][] = [
+  ["email", /\be-?mail\b/],
+  ["phone", /\b(phone|telephone|tel|mobile)\b/],
+  ["currency", /\bcurrency\b/],
+  ["serviceType", /\b(service|product) (type|category)\b|\bcategory\b/],
+  ["timeline", /\b(timeline|timescale|turnaround|lead ?time|delivery|duration|time ?frame)\b/],
+  ["description", /\b(description|details|notes|scope|included|summary)\b/],
+  ["price", /\b(price|prices|pricing|cost|costs|fee|fees|rate|rates|charge|charges|amount|tariff)\b/],
+  ["serviceName", /\b(service|services|product|products|package|packages|offering|offerings)\b/],
+  ["supplierName", /\b(supplier|company|business|vendor|provider|agency|firm|contractor)\b/],
+];
+
 const cellText = (c: Cell): string => (c == null ? "" : c instanceof Date ? c.toISOString().slice(0, 10) : String(c)).trim();
 
 /** "Price (GBP)" → field price, currency GBP. "Name" counts as the supplier only beside a service column. */
@@ -189,6 +205,7 @@ function readHeading(raw: string): { field: ImportField | "name" | null; currenc
   const h = raw.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, "").replace(/[£€$:*#]/g, "").replace(/[_\s]+/g, " ").trim();
   if (h === "name") return { field: "name", currency };
   for (const [field, re] of HEADINGS) if (re.test(h)) return { field, currency };
+  for (const [field, re] of HEADING_WORDS) if (re.test(h)) return { field, currency };
   return { field: null, currency };
 }
 
@@ -219,6 +236,97 @@ export function findColumns(table: Cell[][]): TableColumns | null {
     }
   }
   return best;
+}
+
+// ---------- working out columns from what's in them ----------
+type Look = "money" | "email" | "phone" | "url" | "yesno" | "number" | "timeline" | "text";
+
+const MONEY = /^(from\s+|starting at\s+|about\s+)?([£€$]\s?\d|(gbp|eur|usd)\s?\d)|^\d[\d,]*(\.\d+)?\s?(gbp|eur|usd|p)\b|^(poa|tbc|price on application)$/i;
+const LOOKS_EMAIL = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/;
+const LOOKS_PHONE = /^(\+\d{1,3}[\s-]?|0)[\d\s()-]{8,16}$/;
+const LOOKS_TIME = /^(\d+([-–]\d+)?\s*(working\s+)?(hour|hr|day|week|wk|month)s?|same day|next day|ongoing|monthly|weekly|annually|one[- ]off)\b/i;
+
+function look(c: Cell): Look | null {
+  const s = cellText(c);
+  if (!s) return null;
+  if (typeof c === "number") return "number";
+  if (MONEY.test(s)) return "money";
+  if (LOOKS_EMAIL.test(s)) return "email";
+  if (/^(https?:\/\/|www\.)/i.test(s)) return "url";
+  if (LOOKS_PHONE.test(s) && s.replace(/\D/g, "").length >= 10) return "phone";
+  if (/^(true|false|yes|no|y|n)$/i.test(s)) return "yesno";
+  if (/^-?[\d,]+(\.\d+)?%?$/.test(s)) return "number";
+  if (LOOKS_TIME.test(s)) return "timeline";
+  return "text";
+}
+
+/**
+ * Which column is which, from what's in the cells, for a table whose headings mean nothing to the
+ * rules (or that has none). Needs a column where most cells are money (£, €, $, a currency code or
+ * POA) and a column of short text for the service: plain numbers alone aren't taken as prices, so a
+ * report of counts or codes isn't read as a price list. Null when there's no such pair.
+ */
+export function guessColumns(table: Cell[][]): TableColumns | null {
+  const start = table.findIndex((r) => r.filter((c) => cellText(c) !== "").length >= 2);
+  if (start < 0) return null;
+  const body = table.slice(start, start + 60);
+  const width = Math.max(...body.map((r) => r.length));
+  const cols = Array.from({ length: width }, (_, i) => {
+    const values = body.slice(1).map((r) => r[i]).filter((c) => cellText(c) !== "");
+    const counts: Partial<Record<Look, number>> = {};
+    for (const v of values) {
+      const k = look(v)!;
+      counts[k] = (counts[k] ?? 0) + 1;
+    }
+    const share = (k: Look) => (values.length ? (counts[k] ?? 0) / values.length : 0);
+    const texts = values.map(cellText);
+    return {
+      i,
+      share,
+      filled: values.length,
+      avgLength: texts.reduce((n, t) => n + t.length, 0) / (texts.length || 1),
+      distinct: new Set(texts.map((t) => t.toLowerCase())).size / (texts.length || 1),
+    };
+  });
+  const rows = body.length - 1;
+  const best = (pick: (c: (typeof cols)[number]) => number, min: number, taken: number[]) =>
+    cols.filter((c) => !taken.includes(c.i) && c.filled >= Math.max(1, rows / 3)).map((c) => ({ i: c.i, s: pick(c) })).filter((c) => c.s >= min).sort((a, b) => b.s - a.s)[0]?.i;
+
+  const map: ColumnMap = {};
+  const taken: number[] = [];
+  const set = (f: ImportField, i: number | undefined) => {
+    if (i == null) return;
+    map[f] = i;
+    taken.push(i);
+  };
+  set("price", best((c) => c.share("money"), 0.5, taken));
+  if (map.price == null) return null;
+  set("email", best((c) => c.share("email"), 0.6, taken));
+  set("phone", best((c) => c.share("phone"), 0.6, taken));
+  set("timeline", best((c) => c.share("timeline"), 0.5, taken));
+  const text = cols.filter((c) => !taken.includes(c.i) && c.share("text") >= 0.6 && c.filled >= Math.max(1, rows / 3));
+  // The description is the long text; the service is short and mostly different on each row; a
+  // supplier's name repeats down a grouped list, or comes first.
+  const long = text.filter((c) => c.avgLength > 50).sort((a, b) => b.avgLength - a.avgLength)[0];
+  const short = text.filter((c) => c !== long && c.avgLength <= 80);
+  let service = [...short].sort((a, b) => b.distinct - a.distinct || b.i - a.i)[0];
+  let supplier = short.filter((c) => c !== service).sort((a, b) => a.distinct - b.distinct || a.i - b.i)[0];
+  if (!service && long) service = long;
+  if (service && supplier && supplier.distinct === service.distinct && supplier.i > service.i) [service, supplier] = [supplier, service];
+  if (!service) return null;
+  set("serviceName", service.i);
+  if (supplier) set("supplierName", supplier.i);
+  if (long && long !== service) set("description", long.i);
+
+  // The first row is headings unless it looks like the rows under it (money in the price column).
+  const headed = look(table[start][map.price]) !== "money";
+  return { headerRow: headed ? start : start - 1, map, currency: null };
+}
+
+/** Whether a table has anything that could be a price: a price heading, or cells that look like money. */
+export function hasPrices(table: Cell[][]): boolean {
+  if (table.slice(0, 15).some((r) => r.some((c) => typeof c === "string" && readHeading(c).field === "price"))) return true;
+  return table.slice(0, 60).some((r) => r.some((c) => look(c) === "money"));
 }
 
 /** The heading row and a few rows under it, for Claude to work out the columns when the rules can't. */

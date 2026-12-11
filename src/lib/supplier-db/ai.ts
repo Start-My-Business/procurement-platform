@@ -78,29 +78,38 @@ export async function extractServices(content: FileContent, ctx: { fileName: str
     return { rows, notes: out.notes.slice(0, 3).map((n) => n.slice(0, 300)), tooMany: out.moreThanListed || out.services.length > AI_MAX_ROWS };
   } catch (e) {
     console.error("supplier file extraction failed", e);
-    // A 400 about the file itself (too many pages, say) is the file's problem; the rest is Claude's.
-    if (e instanceof Anthropic.APIConnectionError) return "unavailable";
-    if (e instanceof Anthropic.APIError && (e.status !== 400 || /credit balance|billing/i.test(e.message))) return "unavailable";
-    return null;
+    return unavailable(e) ? "unavailable" : null;
   }
+}
+
+/** Claude couldn't be reached (no credit, a bad key, too busy, no connection). A 400 about the file itself (too many pages, say) is the file's problem. */
+function unavailable(e: unknown): boolean {
+  if (e instanceof Anthropic.APIConnectionError) return true;
+  return e instanceof Anthropic.APIError && (e.status !== 400 || /credit balance|billing/i.test(e.message));
 }
 
 const col = z.number().int().nullable();
 const ColumnsSchema = z.object({
-  headerRow: z.number().int().describe("index (from 0) of the row with the column headings"),
+  headerRow: z.number().int().describe("index (from 0) of the row with the column headings, or -1 if the table has no heading row"),
   supplierName: col, email: col, phone: col, serviceName: col, serviceType: col, description: col, price: col, currency: col, timeline: col,
   priceCurrency: z.string().nullable().describe("three-letter currency code if the headings or title give one for the prices; null if not"),
 });
 
-/** Which column is which, when the headings aren't ones the rules know. Null without Claude, or if it can't tell. */
-export async function mapColumns(sample: string[][]): Promise<TableColumns | null> {
+/**
+ * Which column is which, when the headings aren't ones the rules know (or there are none). Null
+ * without Claude, or if it isn't a list of services with prices; "unavailable" if Claude couldn't
+ * be reached.
+ */
+export async function mapColumns(sample: string[][]): Promise<TableColumns | "unavailable" | null> {
   if (!isAiEnabled) return null;
   try {
     const out = await ask(
       ColumnsSchema,
       SYSTEM,
       `<table>\n${JSON.stringify(sample)}\n</table>\n\nThis is the start of a spreadsheet of suppliers and their services, as rows of cells. ` +
-        "Give the index (from 0) of the heading row, and the index (from 0) of the column holding each thing, or null if there isn't one.",
+        "Some columns may be missing, the headings may be unusual or absent, and the columns may be in any order: decide from the headings and from the values in the cells. " +
+        "Give the index (from 0) of the heading row (-1 if there isn't one), and the index (from 0) of the column holding each thing, or null if there isn't one. " +
+        "If it isn't a list of services with prices at all (a report of links, orders or anything else), give null for serviceName and price.",
       600
     );
     const width = Math.max(...sample.map((r) => r.length));
@@ -110,10 +119,10 @@ export async function mapColumns(sample: string[][]): Promise<TableColumns | nul
       if (i != null && i >= 0 && i < width) map[f] = i;
     }
     if (map.serviceName == null && map.price == null) return null;
-    if (out.headerRow < 0 || out.headerRow >= sample.length) return null;
+    if (out.headerRow < -1 || out.headerRow >= sample.length) return null;
     return { headerRow: out.headerRow, map, currency: parseCurrency(out.priceCurrency) };
   } catch (e) {
     console.error("supplier column mapping failed", e);
-    return null;
+    return unavailable(e) ? "unavailable" : null;
   }
 }

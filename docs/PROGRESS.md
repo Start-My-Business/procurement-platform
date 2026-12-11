@@ -773,8 +773,8 @@ and visitors can't open the page.
   unverified domain. The walk runner now blanks every key.
 
 ### U2: File import
-Status: **approved and committed. Migration
-`20261219000000_supplier_imports.sql` applied to the live database (11 Dec 2026).** Decisions U2-1 to U2-9.
+Status: **approved and committed (`8de5fab`), pushed. Migration
+`20261219000000_supplier_imports.sql` applied to the live database (11 Dec 2026).** Decisions U2-1 to U2-10.
 
 - [x] "Import a file" on the supplier database opens `/staff/supplier-database/import`.
 - [x] Files: Excel, CSV, PDF, Word, photos and scans, and saved emails (.eml and .msg), up to
@@ -788,7 +788,14 @@ Status: **approved and committed. Migration
       - "Rate (GBP)" gives the currency;
       - a supplier's name carries down a grouped list.
       If the headings aren't ones the rules know, Claude is shown just the headings and a few rows
-      and works out the columns.
+      and works out the columns. If Claude isn't connected or can't be reached, the rules work
+      them out from what's in each column (money, emails, phones, timescales, short and long
+      text), and the preview says which column was taken as what. Columns can be missing or in
+      any order, and the heading row can be missing.
+- [x] Fix after release (11 Dec 2026): a CSV saved as UTF-16 (Excel's "Unicode text", some
+      reporting tools) is now read, a tab-separated file keeps commas in its cells, and a file with
+      no prices at all says "it doesn't look like a supplier price list" instead of asking for
+      the columns to be renamed. Found by importing an SEO tool's links report on the live site.
 - [x] A PDF whose prices are laid out as a table with headings is read by the same rules, with
       no Claude needed: the table is rebuilt from where each piece of text sits, text wrapped
       onto a second line joins its cell, and a one-supplier list takes the supplier's name, email
@@ -824,10 +831,10 @@ Status: **approved and committed. Migration
   - new suppliers are unapproved and get no jobs;
   - rows changed or removed since the preview, and supplier-managed rows, are skipped;
   - one bad row saves nothing.
-- `src/lib/supplier-db/import.test.ts` (34), `layout-table.test.ts` (7) and `read-file.test.ts` (10): file types, prices and
+- `src/lib/supplier-db/import.test.ts` (34), `layout-table.test.ts` (7) and `read-file.test.ts` (12): file types, prices and
   currencies, finding columns, tidying and checking rows, matching, the preview groups, what gets
   saved, rebuilding a PDF's table from text positions, and reading every sample file.
-- `npm run check`: 31 files, 621 tests pass. `npm run build` passes.
+- `npm run check`: 31 files, 627 tests pass. `npm run build` passes.
 
 **Done-when check.**
 - **CSV:** passed. The click-through imported `price-list-sample.csv` after review: 4 rows
@@ -844,7 +851,7 @@ Status: **approved and committed. Migration
   and a PDF through Claude, about 5 calls) as soon as there's credit. Without Claude, a photo gets
   a message saying to save the list as Excel or CSV.
 
-**Walk-throughs (demo build, port 3100, every key blanked):** U2 14/14 (after the PDF change; 13/13 before, with the rest), U1 17/17, Phase 1 34/34, Phase 2 19/19, Phase 3 22/22, Phase 4 20/20, Phase 5 13/13, Phase 6 24/24, Phase 7 25/25, SEO 19/19. All pass.
+**Walk-throughs (demo build, port 3100, every key blanked):** U2 15/15 (after the PDF and column fixes; 13/13 before, with the rest), U1 17/17, Phase 1 34/34, Phase 2 19/19, Phase 3 22/22, Phase 4 20/20, Phase 5 13/13, Phase 6 24/24, Phase 7 25/25, SEO 19/19. All pass.
 
 **Known behaviour to review.**
 - The rules guess the service type from keywords. "Website translation" comes out as Website
