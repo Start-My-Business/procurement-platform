@@ -28,7 +28,15 @@ async function Detail({ params }: { params: PageProps<"/staff/supplier-database/
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">{title}</h1>
         {row ? (
           <p className="mt-1 text-sm text-muted">
-            {sourceText(row)} · last updated {formatDateTime(row.updatedAt)}
+            {sourceText(row)}
+            {row.sourceImport && (
+              <>
+                {" ("}
+                <a href={`/staff/supplier-database/imports/${row.sourceImport}/file`} className="underline underline-offset-2 hover:text-ink">download the file</a>
+                {")"}
+              </>
+            )}
+            {" · "}last updated {formatDateTime(row.updatedAt)}
             {!row.approved && (
               <>
                 {" · "}

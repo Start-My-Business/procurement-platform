@@ -98,7 +98,8 @@ src/
                               performance (KPI targets)
     staff/                    Staff console: supplier compliance (list, and [id]/ to verify,
                               approve, suspend), the supplier database (one row per supplier
-                              service, edited in place, with each row's history), customer
+                              service, edited in place, with each row's history; import/ reads
+                              a file and previews it before anything is saved), customer
                               monitoring, health audits, practices (add, invite accountants,
                               referred revenue), requests, packages, markup, event log, outbox
     files/terms/[id]/         Serves a supplier's terms PDF to people allowed to read it
@@ -175,6 +176,13 @@ src/
     supplier-db/domain.ts     The staff supplier table: customer price, currencies, checking an
                               edited cell, guessing the service type, filters, history wording
     supplier-db/repo.ts       The supplier table and its history: Supabase and demo (staff only)
+    supplier-db/import.ts     File import rules: which files, finding a spreadsheet's columns,
+                              reading prices, matching to the table, the preview's groups
+    supplier-db/read-file.ts  Turns CSV, Excel, Word, PDF, photos and saved emails into a table,
+                              text or an image; supplier-db/ai.ts has Claude's part
+    supplier-db/layout-table.ts  Rebuilds the price table in a PDF from its text positions, so
+                              it imports without Claude
+    supplier-db/samples/      Made-up supplier files for the import's tests
     platform/domain.ts        Organisation types, the front-door answer, where each person lands
     platform/repo.ts          Customer profile, supplier entry, events, consents, staff lists
     email/                    Sending email: Resend, or a log-only outbox without a key
@@ -203,6 +211,8 @@ supabase/
   tests/supplier-database.test.ts The supplier table: staff only, every change timestamped and
                               kept in a history nobody can edit, rows kept in step with
                               suppliers' own packages, the 30% default markup
+  tests/supplier-imports.test.ts File import: staff only, rows labelled with the file name, old
+                              prices kept, rows changed since the preview skipped, all or nothing
   seed.sql                    Sample (placeholder) suppliers
   dev-roles.sql               Make your own sign-ins staff, supplier and customer
 ```

@@ -1,0 +1,22 @@
+From: Dana Price <dana@quillpay.example>
+To: info@uci-ltd.com
+Subject: Our 2027 payroll prices (sample)
+Date: Fri, 11 Dec 2026 09:12:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Hello,
+
+From January, Quillpay Payroll (sample) charges =C2=A3110 a month for payroll up to 10 staff,
+and =C2=A3250 to set up auto-enrolment pensions (one-off, 5 working days).
+
+Dana
+--b1
+Content-Type: text/html; charset=utf-8
+
+<p>Hello,</p><p>From January, Quillpay Payroll (sample) charges &pound;110 a month.</p>
+--b1--

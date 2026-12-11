@@ -4,9 +4,9 @@ Where the build is up to. Each phase ends with: `npm run check` and `npm run bui
 rules have unit tests, new tables have RLS tests, the flow has been clicked through, and this
 file is updated. Then the phase stops for review. Open questions are in `docs/DECISIONS.md`.
 
-**Current status:** Supplier database and quotations update (`docs/UPDATE_SUPPLIERS.md`): stage U1
-built, committed and deployed; waiting for review. The live database has every migration up to
-U1. Phases 0 to 7 are committed. Nothing is **verified with real sign-in** yet. (11 Dec 2026)
+**Current status:** Supplier database and quotations update (`docs/UPDATE_SUPPLIERS.md`): stage U2
+approved and committed; its migration is on the live database. Photo import still to check with
+Claude once there's credit. The live database has every migration up to U2. Nothing is **verified with real sign-in** yet. (11 Dec 2026)
 
 ## Before Phase 0 (already in the repo)
 - [x] Next.js 16 app with Supabase sign-in by emailed link, and demo mode
@@ -639,8 +639,8 @@ review. The product owner's answers are S1 to S7 in `docs/DECISIONS.md`.
 
 | Stage | What gets built | Done when | Status |
 |---|---|---|---|
-| **U1** Supplier table | One row per supplier service; source labels; service types; 30% markup and customer price; inline editing with history; filters | Staff can edit any cell, the change is saved with a new timestamp, and customers can't read any of it (database test) | built and deployed; waiting for review |
-| **U2** File import | Upload any file type, Claude extraction, preview with new and changed rows, confirm | A CSV, an Excel file, a PDF and a photo of a price list each import correctly after review | not started |
+| **U1** Supplier table | One row per supplier service; source labels; service types; 30% markup and customer price; inline editing with history; filters | Staff can edit any cell, the change is saved with a new timestamp, and customers can't read any of it (database test) | approved and committed (`ad5ccd0`) |
+| **U2** File import | Upload any file type, Claude extraction, preview with new and changed rows, confirm | A CSV, an Excel file, a PDF and a photo of a price list each import correctly after review | approved and committed; CSV, Excel and PDF verified without Claude; photo waiting for Claude credit |
 | **U3** Mailbox sync | Connect the three uci-ltd.com mailboxes (Microsoft 365), scheduled checks, supplier-email filter, updates, price history and change alerts | A test email with a new price updates the row, keeps the old price in history, and alerts staff | not started |
 | **U4** Customer quotations | Split requests into services, match, one quotation per service, customer price, SMB service page fallback, supplier identity hidden on every customer screen, email and database rule | A request for "SEO and a logo" shows two quotations with only those services, and no customer screen or email contains a supplier's details | not started |
 | **U5** Supplier emails and Pending | Emails from sarah.knight@startmybusiness.com with Accept and Decline, Pending and Approved, approval email to the customer, 48-hour response deadline | A supplier clicks Accept, the customer's quotation becomes Approved and they get an email | not started |
@@ -711,7 +711,7 @@ contain anything the supplier types. U4 needs to stop passing supplier free text
 unchecked, or have staff pass it on.
 
 ### U1: Supplier table
-Status: **built, verified in demo mode, committed and deployed; waiting for review.** Migration
+Status: **approved and committed (`ad5ccd0`), deployed.** Migration
 `20261218000000_supplier_database.sql` applied to the live database on 11 Dec 2026: 26 rows
 copied in (6 with a package price, 20 services with no price yet). Decisions U1-1 to U1-9.
 
@@ -771,3 +771,88 @@ and visitors can't open the page.
 - The walks earlier today ran once with the live Claude and Resend keys. A few real Claude calls
   were made, and Resend will have refused the emails, which went to example addresses from an
   unverified domain. The walk runner now blanks every key.
+
+### U2: File import
+Status: **approved and committed. Migration
+`20261219000000_supplier_imports.sql` applied to the live database (11 Dec 2026).** Decisions U2-1 to U2-9.
+
+- [x] "Import a file" on the supplier database opens `/staff/supplier-database/import`.
+- [x] Files: Excel, CSV, PDF, Word, photos and scans, and saved emails (.eml and .msg), up to
+      20 MB. Files that can't be read (old .xls and .doc, .heic and others) get a message saying
+      what to save them as.
+- [x] Outside demo mode the browser uploads the file straight to a private, staff-only store,
+      because Vercel refuses requests over 4.5 MB. The original is kept and linked from the rows
+      it added.
+- [x] CSV and Excel files are read by their column headings, with no Claude needed:
+      - the heading row is found under a title;
+      - "Rate (GBP)" gives the currency;
+      - a supplier's name carries down a grouped list.
+      If the headings aren't ones the rules know, Claude is shown just the headings and a few rows
+      and works out the columns.
+- [x] A PDF whose prices are laid out as a table with headings is read by the same rules, with
+      no Claude needed: the table is rebuilt from where each piece of text sits, text wrapped
+      onto a second line joins its cell, and a one-supplier list takes the supplier's name, email
+      and phone from the top of the page (the preview says so). The same goes for a table typed
+      into an email (tabs, pipes or wide gaps).
+- [x] Anything else (photos, scans, prices written in sentences) is read by Claude, one row per
+      service per supplier. Claude copies each price as written; the rules then read it. "from £500",
+      "per month", ranges and POA are flagged for a closer look.
+- [x] Preview, grouped as Needs fixing, New supplier, New service, Changes (old value beside new),
+      Supplier manages this price, and Same as now. Rows that need a closer look start unticked.
+      Staff tick, untick and edit any row, then check their changes against the table again.
+- [x] Import saves the ticked rows in one transaction:
+      - new rows are labelled File import with the file name;
+      - changes go into each row's history as "from a file import: <file name>", old value kept;
+      - new suppliers are added unapproved (S7).
+      A row someone changed after the preview is skipped, not overwritten, and the confirmation
+      says so. Nothing is saved before Import.
+- [x] Without Claude, CSV, Excel and PDFs or emails with a clear table still import. Photos,
+      scans and prices in sentences get a message saying to save them as Excel or CSV, or add the
+      rows by hand. If Claude can't be
+      reached (no credit, a bad key, too busy), the page says so, instead of blaming the file.
+- [x] Recent files: the last 20 uploads with who, when, how they were read and what was added and
+      changed.
+- [x] Sample files for made-up suppliers in `src/lib/supplier-db/samples/`: a CSV, an Excel
+      file, a PDF, a photo, a Word document and a saved email.
+
+**Tests.**
+- `supabase/tests/supplier-imports.test.ts`: 20 database tests:
+  - only staff can record imports, use the file store or save rows (customers, suppliers,
+    accountants and visitors can't);
+  - rows are labelled with the file name;
+  - a second file's price keeps the first in the history;
+  - new suppliers are unapproved and get no jobs;
+  - rows changed or removed since the preview, and supplier-managed rows, are skipped;
+  - one bad row saves nothing.
+- `src/lib/supplier-db/import.test.ts` (34), `layout-table.test.ts` (7) and `read-file.test.ts` (10): file types, prices and
+  currencies, finding columns, tidying and checking rows, matching, the preview groups, what gets
+  saved, rebuilding a PDF's table from text positions, and reading every sample file.
+- `npm run check`: 31 files, 621 tests pass. `npm run build` passes.
+
+**Done-when check.**
+- **CSV:** passed. The click-through imported `price-list-sample.csv` after review: 4 rows
+  added and 2 changed. The supplier-managed row was refused, a "from" price and a POA row needed
+  ticking, and staff corrected a service type and a price first.
+- **Excel:** passed. `supplier-rates-sample.xlsx` imported 4 rows for 2 new suppliers.
+- **PDF:** passed, without Claude. The click-through read `price-list-sample.pdf` by its
+  headings: 4 services for "Meridian Web Studio (sample)", the name, email and phone taken from the
+  top of the page, wrapped cells joined. The "from" price and the monthly price started unticked;
+  staff ticked one and imported 3 rows.
+- **Photo:** not verified yet. A photo can only be read by Claude, and the Claude account behind
+  the key in `.env.local` has no credit: Anthropic refused the call with "Your credit balance is
+  too low". The check is ready to run (photo, Word, email, a spreadsheet with unusual headings,
+  and a PDF through Claude, about 5 calls) as soon as there's credit. Without Claude, a photo gets
+  a message saying to save the list as Excel or CSV.
+
+**Walk-throughs (demo build, port 3100, every key blanked):** U2 14/14 (after the PDF change; 13/13 before, with the rest), U1 17/17, Phase 1 34/34, Phase 2 19/19, Phase 3 22/22, Phase 4 20/20, Phase 5 13/13, Phase 6 24/24, Phase 7 25/25, SEO 19/19. All pass.
+
+**Known behaviour to review.**
+- The rules guess the service type from keywords. "Website translation" comes out as Website
+  design; staff can change it in the preview, and their choice sticks. Claude chooses better
+  when it reads the file.
+- A saved email's attachments aren't read; import the attachment itself. U3 (mailbox sync) will
+  read attachments.
+- The browser uploads straight to Supabase Storage with a one-time link. That can only be tried
+  for real once the migration is on the live database.
+- Supplier compliance and terms uploads still go through the server, so on Vercel they'll fail
+  over 4.5 MB, although the form allows 10 MB. That's from Phases 2 and 3; worth a separate fix.

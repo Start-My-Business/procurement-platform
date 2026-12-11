@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { InlineEdit } from "@/components/inline-edit";
-import { Badge, Button, Card, CardHeader, Field, Input, Notice, PageHeader, Select, Skeleton, Textarea } from "@/components/ui";
+import { Badge, Button, ButtonLink, Card, CardHeader, Field, Input, Notice, PageHeader, Select, Skeleton, Textarea } from "@/components/ui";
 import { formatDateTime } from "@/lib/platform/domain";
 import { CATEGORIES } from "@/lib/procurement/domain";
 import { requireStaff } from "@/lib/session";
@@ -289,6 +289,7 @@ export default function SupplierDatabasePage(props: PageProps<"/staff/supplier-d
       <PageHeader
         title="Supplier database"
         sub="One row per supplier service. Select any cell to change it: each change is saved straight away, with the time and who made it, and kept in the row’s history."
+        action={<ButtonLink href="/staff/supplier-database/import">Import a file</ButtonLink>}
       />
       <Notice tone="neutral">
         Staff only. Customers never see this table, a supplier’s name or contact details, their own price or the markup. From stage U4 they’ll be quoted the customer price

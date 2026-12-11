@@ -58,6 +58,8 @@ export type SupplierServiceRow = {
   customerPrice: number | null;
   source: SupplierSource;
   sourceRef: string | null;
+  /** The file import that added this row (stage U2), to link to the original file. */
+  sourceImport?: string | null;
   packageId: string | null;
   updatedAt: string;
   updatedVia: ChangeVia;

@@ -9,7 +9,8 @@ import { ActionError } from "@/lib/procurement/errors";
 import { markupFor, type Supplier } from "@/lib/procurement/domain";
 import type { Session } from "@/lib/session";
 import { customerPrice, DEFAULT_SERVICE_MARKUP, type ChangeVia, type EditableField, type HistoryEntry, type SupplierServiceRow, type SupplierSource } from "./domain";
-import type { NewService, SupplierDbRepo } from "./repo";
+import type { SaveItem } from "./import";
+import type { ImportRecord, ImportResult, NewService, SupplierDbRepo } from "./repo";
 
 type DRow = Omit<SupplierServiceRow, "supplierName" | "approved" | "email" | "phone" | "customerPrice"> & {
   /** The package as last copied in, to spot the supplier's own changes. */
@@ -22,6 +23,8 @@ type DState = {
   /** Each supplier's services as last synced, so only newly added ones get a row. */
   seen: Record<string, string[]>;
   seq: number;
+  /** File imports (stage U2), with the uploaded file kept in memory. */
+  imports: (ImportRecord & { bytes: Buffer | null; extracted?: unknown })[];
 };
 
 const g = globalThis as unknown as { __smbDemoSupplierDb?: DState };
@@ -31,7 +34,7 @@ const supplierById = (id: string) => demoSupplierList().find((s) => s.id === id)
 const sourceOf = (supplierId: string): SupplierSource => (supplierId === "s5" ? "self_registered" : "staff");
 
 function seed(): DState {
-  const st: DState = { rows: [], history: [], phones: {}, seen: {}, seq: 0 };
+  const st: DState = { rows: [], history: [], phones: {}, seen: {}, seq: 0, imports: [] };
   const now = Date.now();
   // Two sample suppliers that came in another way, so every source label shows. Not approved (S7).
   const extra: [string, string, string[]][] = [
@@ -116,11 +119,11 @@ function sync(st: DState, initial = false) {
 }
 
 /** One history line. `serviceId` is null for the supplier's own name, email and phone. */
-function log(st: DState, at: { serviceId: string | null; supplierId: string; label: string }, field: string, before: unknown, after: unknown, via: ChangeVia, by: string | null) {
+function log(st: DState, at: { serviceId: string | null; supplierId: string; label: string }, field: string, before: unknown, after: unknown, via: ChangeVia, by: string | null, ref: string | null = null) {
   const text = (v: unknown) => (v == null ? null : typeof v === "number" && (field === "price" || field === "markup_pct") ? v.toFixed(2) : String(v));
   st.history.push({
     id: String(++st.seq), serviceId: at.serviceId, supplierId: at.supplierId, label: at.label, field, oldValue: text(before), newValue: text(after),
-    changedAt: new Date().toISOString(), changedBy: by, via, sourceRef: null,
+    changedAt: new Date().toISOString(), changedBy: by, via, sourceRef: ref,
   });
 }
 /** "Supplier: service", as the row is called now; kept on the history line. */
@@ -130,6 +133,7 @@ const supplierLine = (supplierId: string) => ({ serviceId: null, supplierId, lab
 
 const state = (): DState => {
   const st = (g.__smbDemoSupplierDb ??= seed());
+  st.imports ??= [];
   sync(st);
   return st;
 };
@@ -142,6 +146,20 @@ const COLUMN: Partial<Record<EditableField, [keyof DRow, string]>> = {
   currency: ["currency", "currency"],
   timeline: ["timeline", "timeline"],
   markupPct: ["markupPct", "markup_pct"],
+};
+
+/** A supplier added by staff or an import: listed, but not approved, so no jobs yet (S7). */
+function newSupplier(name: string): string {
+  const id = `s-${crypto.randomUUID().slice(0, 8)}`;
+  demoSupplierList().push({
+    id, name: name.trim(), categories: [], quality: null, onTimePct: null, csat: null, jobs: 0, typicalDays: null, priceBand: null, location: null,
+    notes: null, regulatedBy: null, approved: false, tier: null, suspendedAt: null, matchable: [], kpiTime: null, kpiQuality: null, kpiCost: null,
+  } as Supplier);
+  return id;
+}
+
+const DB_FIELD: Record<string, keyof DRow> = {
+  service_name: "serviceName", service_type: "serviceType", description: "description", price: "price", currency: "currency", timeline: "timeline",
 };
 
 export function demoSupplierDb(session: Session): SupplierDbRepo {
@@ -221,11 +239,7 @@ export function demoSupplierDb(session: Session): SupplierDbRepo {
         if (!supplierById(supplierId)) throw new ActionError("That supplier no longer exists. Reload the page.");
       } else {
         if (!s.newSupplier?.trim()) throw new ActionError("Give the new supplier a name.");
-        supplierId = `s-${crypto.randomUUID().slice(0, 8)}`;
-        demoSupplierList().push({
-          id: supplierId, name: s.newSupplier.trim(), categories: [], quality: null, onTimePct: null, csat: null, jobs: 0, typicalDays: null, priceBand: null, location: null,
-          notes: null, regulatedBy: null, approved: false, tier: null, suspendedAt: null, matchable: [], kpiTime: null, kpiQuality: null, kpiCost: null,
-        } as Supplier);
+        supplierId = newSupplier(s.newSupplier);
       }
       if (s.email) demoUpdateContactEmail(supplierId, s.email);
       if (s.phone) st.phones[supplierId] = s.phone;
@@ -245,5 +259,116 @@ export function demoSupplierDb(session: Session): SupplierDbRepo {
       st.rows = st.rows.filter((x) => x.id !== id);
       log(st, at(r), "removed", r.serviceName, null, "staff", by);
     },
+
+    // ---------- file imports: what staff_import_supplier_rows() does in the database ----------
+    async startImport(file) {
+      const st = state();
+      const id = `imp-${crypto.randomUUID().slice(0, 8)}`;
+      st.imports.unshift({
+        id, fileName: file.fileName, fileType: file.fileType, sizeBytes: file.sizeBytes, readBy: null, status: "uploaded", rowsFound: null,
+        rowsAdded: null, rowsUpdated: null, createdAt: new Date().toISOString(), createdBy: by, importedAt: null, bytes: null,
+      });
+      return { id, uploadUrl: null };
+    },
+    async putImportFile(id, bytes) {
+      findImport(state(), id).bytes = bytes;
+    },
+    async importFile(id) {
+      const imp = findImport(state(), id);
+      if (!imp.bytes) throw new ActionError("The file didn’t finish uploading. Try again.");
+      return { record: recordOf(imp), bytes: imp.bytes };
+    },
+    async recordPreview(id, p) {
+      const imp = findImport(state(), id);
+      if (imp.status === "imported") return;
+      Object.assign(imp, { status: "previewed", readBy: p.readBy, rowsFound: p.rowsFound, extracted: structuredClone(p.extracted) });
+    },
+    async getImport(id) {
+      const imp = state().imports.find((i) => i.id === id);
+      return imp ? recordOf(imp) : null;
+    },
+    async listImports() {
+      return state().imports.slice(0, 20).map(recordOf);
+    },
+    async saveImport(id, items: SaveItem[]): Promise<ImportResult> {
+      const st = state();
+      const imp = findImport(st, id);
+      if (imp.status === "imported") throw new ActionError("This file has already been imported.");
+      if (!items.length) throw new ActionError("Tick at least one row to import.");
+      const ref = imp.fileName;
+      const created = new Map<string, string>();
+      const result: ImportResult = { added: 0, updated: 0, skipped: [] };
+      const contact = (supplierId: string, email: string | null, phone: string | null) => {
+        const e = email?.trim() || null;
+        const p = phone?.trim() || null;
+        if (e && e !== demoContactEmail(supplierId)) {
+          log(st, supplierLine(supplierId), "email", demoContactEmail(supplierId), e, "import", by, ref);
+          demoUpdateContactEmail(supplierId, e);
+        }
+        if (p && p !== (st.phones[supplierId] ?? null)) {
+          log(st, supplierLine(supplierId), "phone", st.phones[supplierId] ?? null, p, "import", by, ref);
+          st.phones[supplierId] = p;
+        }
+      };
+      items.forEach((item, i) => {
+        if (item.action === "add") {
+          let supplierId = item.supplier_id;
+          if (!supplierId) {
+            const key = (item.new_supplier ?? "").trim().toLowerCase();
+            if (!key) throw new ActionError("A ticked row has a value the table can’t take, so nothing was imported. Check the rows and try again.");
+            supplierId = created.get(key) ?? newSupplier(item.new_supplier!);
+            created.set(key, supplierId);
+          } else if (!supplierById(supplierId)) throw new ActionError("A ticked row has a value the table can’t take, so nothing was imported. Check the rows and try again.");
+          contact(supplierId, item.email, item.phone);
+          const v = item.service as Record<string, string | number | null>;
+          const r: DRow = {
+            id: uid(), supplierId, packageId: null, serviceName: String(v.service_name), serviceType: (v.service_type as string | null) || null,
+            description: (v.description as string | null) || null, price: v.price == null ? null : Number(v.price), currency: String(v.currency ?? "GBP"),
+            timeline: (v.timeline as string | null) || null, markupPct: Number(v.markup_pct ?? DEFAULT_SERVICE_MARKUP), source: "file_import", sourceRef: ref,
+            sourceImport: id, updatedAt: new Date().toISOString(), updatedVia: "import", updatedBy: by,
+          };
+          st.rows.push(r);
+          log(st, at(r), "created", null, r.serviceName, "import", by, ref);
+          offer(st, supplierId, r.serviceType);
+          result.added++;
+        } else {
+          const r = st.rows.find((x) => x.id === item.service_id);
+          if (!r) return void result.skipped.push({ row: i + 1, reason: "removed" });
+          if (r.packageId) return void result.skipped.push({ row: i + 1, reason: "supplier_managed" });
+          if (r.updatedAt !== item.stamp) return void result.skipped.push({ row: i + 1, reason: "changed" });
+          let changed = false;
+          for (const [col, value] of Object.entries(item.fields)) {
+            const key = DB_FIELD[col];
+            if (!key || r[key] === value) continue;
+            log(st, at(r), col, r[key], value, "import", by, ref);
+            (r as Record<string, unknown>)[key] = value;
+            changed = true;
+          }
+          if (changed) Object.assign(r, { updatedAt: new Date().toISOString(), updatedVia: "import", updatedBy: by });
+          contact(r.supplierId, item.email, item.phone);
+          offer(st, r.supplierId, r.serviceType);
+          result.updated++;
+        }
+      });
+      Object.assign(imp, { status: "imported", rowsAdded: result.added, rowsUpdated: result.updated, importedAt: new Date().toISOString() });
+      return result;
+    },
+    async importFileUrl() {
+      return null;
+    },
   };
+}
+
+const findImport = (st: DState, id: string) => st.imports.find((i) => i.id === id) ?? (() => { throw new ActionError("That import no longer exists. Start again."); })();
+const recordOf = (imp: DState["imports"][number]): ImportRecord => {
+  const { bytes, extracted, ...rec } = imp;
+  void bytes;
+  void extracted;
+  return { ...rec };
+};
+
+/** Demo mode only: the uploaded file, for the download link. */
+export function demoImportFile(id: string): { name: string; bytes: Buffer } | null {
+  const imp = g.__smbDemoSupplierDb?.imports?.find((i) => i.id === id);
+  return imp?.bytes ? { name: imp.fileName, bytes: imp.bytes } : null;
 }
